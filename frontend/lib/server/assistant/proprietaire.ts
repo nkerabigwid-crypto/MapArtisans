@@ -2,6 +2,7 @@
 // lib/server/ — voir la note détaillée dans ai/openai.ts.
 import { NextResponse, type NextRequest } from "next/server";
 import { assistantInclus } from "@/lib/data";
+import { refusSiArrete } from "@/lib/server/acces/abonnement";
 import { getRepo, type AssistantSettingsRecord, type Repo } from "@/lib/server/repo";
 import { sessionCookie, verifySession } from "@/lib/server/session";
 
@@ -37,6 +38,8 @@ export async function accesProprietaire(
   if (!reglages) return refus("Fiche introuvable.", 404);
 
   const entreprise = await repo.getCompanyForProfile(profileId);
+  const arret = refusSiArrete(entreprise);
+  if (arret) return { erreur: arret };
   if (!entreprise || !assistantInclus(entreprise.planId)) {
     return refus("L'assistant est inclus à partir de la formule Essentiel.", 403);
   }

@@ -1,7 +1,7 @@
 // PAS de `import "server-only"` : même raison que les autres modules de
 // lib/server/ — voir la note détaillée dans ai/openai.ts.
 import Stripe from "stripe";
-import { PLANS, type PlanId } from "@/lib/data";
+import { PLANS, prixCentimes, type Periode, type PlanId } from "@/lib/data";
 
 /**
  * Passerelle Stripe.
@@ -41,7 +41,8 @@ export function getStripe(): Stripe {
   // moindre privilège suffit.
   //
   // Elle doit porter au minimum, en écriture : Checkout Sessions, Customers,
-  // Subscriptions. Une permission manquante ne se voit qu'au premier appel —
+  // Subscriptions, Coupons, Customer portal ; et en lecture : Invoices.
+  // Une permission manquante ne se voit qu'au premier appel —
   // aucune vérification locale ne peut l'anticiper.
   if (!/^(sk|rk)_(test|live)_/.test(cle)) {
     throw new Error(
@@ -88,12 +89,15 @@ export function estEnModeTest(): boolean {
 
 export interface DemandeCheckout {
   planId: PlanId;
+  periode: Periode;
   userId: string;
   email: string;
   /** Jours gratuits avant le premier prélèvement : voir `joursOfferts`. */
   joursEssai: number;
   /** Identifiant client Stripe existant, s'il y en a un. */
   stripeCustomerId?: string | null;
+  /** Abonnement en règle que celui-ci remplace : son reste est déduit. */
+  abonnementRemplace?: string | null;
   baseUrl: string;
 }
 
@@ -101,6 +105,47 @@ export interface DemandeCheckout {
 function clientInconnu(erreur: unknown): boolean {
   const e = erreur as { code?: string; param?: string } | null;
   return e?.code === "resource_missing" && e.param === "customer";
+}
+
+/** Part payée et pas encore utilisée d'un abonnement, en centimes. */
+async function resteNonUtilise(abonnementId: string): Promise<number> {
+  const abonnement = await getStripe().subscriptions.retrieve(abonnementId);
+  const ligne = abonnement.items.data[0];
+  // Pendant les jours gratuits, rien n'a été payé.
+  if (abonnement.status !== "active" || !ligne) return 0;
+  const { current_period_start: debut, current_period_end: fin } = ligne;
+  const part = Math.min(1, (fin - Date.now() / 1000) / (fin - debut));
+  return part > 0 ? Math.floor((ligne.price.unit_amount ?? 0) * part) : 0;
+}
+
+/** En dessous de 50 centimes, Stripe refuse d'encaisser. */
+const ENCAISSEMENT_MIN = 50;
+
+/**
+ * Déduit tout de suite ce qui reste de l'ancienne formule.
+ *
+ * Laissé en avoir, ce reste ne servirait qu'au paiement suivant : à l'année,
+ * dans douze mois. Il y reste seulement s'il dépasse le nouveau prix, ou si le
+ * calcul échoue. `null` dans ces deux cas : voir `arreterAbonnementRemplace`.
+ */
+async function bonPourLeReste(abonnementId: string, prix: number): Promise<string | null> {
+  try {
+    const reste = await resteNonUtilise(abonnementId);
+    if (reste <= 0 || prix - reste < ENCAISSEMENT_MIN) return null;
+    const bon = await getStripe().coupons.create({
+      amount_off: reste,
+      currency: "chf",
+      duration: "once",
+      max_redemptions: 1,
+      // La page de paiement expire au bout de vingt-quatre heures.
+      redeem_by: Math.floor(Date.now() / 1000) + 2 * 86_400,
+      name: "Reste de votre formule actuelle",
+    });
+    return bon.id;
+  } catch (erreur) {
+    console.error(`[stripe] reste de ${abonnementId} non déduit, il deviendra un avoir :`, erreur);
+    return null;
+  }
 }
 
 /**
@@ -115,6 +160,10 @@ export async function creerSessionCheckout(
 ): Promise<{ url: string; sessionId: string }> {
   const plan = PLANS.find((p) => p.id === demande.planId);
   if (!plan) throw new Error(`Formule inconnue : ${demande.planId}`);
+  const { periode, abonnementRemplace } = demande;
+  const prix = prixCentimes(plan, periode);
+  const bon = abonnementRemplace ? await bonPourLeReste(abonnementRemplace, prix) : null;
+  const commun = { planId: plan.id, periode, userId: demande.userId };
 
   const ouvrir = (customer: string | null) =>
     getStripe().checkout.sessions.create({
@@ -122,7 +171,7 @@ export async function creerSessionCheckout(
       // Notre identifiant, transporté jusqu'au webhook.
       client_reference_id: demande.userId,
       // Le même client Stripe d'une formule à l'autre : c'est sur lui que se
-      // reporte le reste du mois déjà payé.
+      // reporte un avoir.
       ...(customer ? { customer } : { customer_email: demande.email }),
       line_items: [
         {
@@ -131,8 +180,8 @@ export async function creerSessionCheckout(
             currency: "chf",
             // Centimes : Stripe ne travaille qu'en entiers, et un montant
             // flottant introduirait des écarts d'arrondi sur la facturation.
-            unit_amount: plan.amount * 100,
-            recurring: { interval: "month" },
+            unit_amount: prix,
+            recurring: { interval: periode === "an" ? "year" : "month" },
             product_data: {
               name: `MapArtisans — ${plan.name}`,
               description: plan.audience,
@@ -140,18 +189,19 @@ export async function creerSessionCheckout(
           },
         },
       ],
+      ...(bon && { discounts: [{ coupon: bon }] }),
       subscription_data: {
         // Stripe refuse zéro : sans essai, le champ est absent et le premier
-        // mois est payé tout de suite.
+        // paiement a lieu tout de suite.
         ...(demande.joursEssai > 0 && { trial_period_days: demande.joursEssai }),
-        metadata: { planId: plan.id, userId: demande.userId },
+        metadata: commun,
       },
       // Avec ou sans jours gratuits : voir la décision 2 en tête de fichier.
       payment_method_collection: "always",
       metadata: {
-        planId: plan.id,
-        userId: demande.userId,
+        ...commun,
         joursEssai: String(demande.joursEssai),
+        resteDeduit: bon ? "oui" : "non",
       },
       success_url: `${demande.baseUrl}/tableau-de-bord?abonnement=actif`,
       cancel_url: `${demande.baseUrl}/abonnement`,
@@ -171,9 +221,9 @@ export async function creerSessionCheckout(
 /**
  * Arrête l'ancien abonnement d'un client qui vient de changer de formule.
  *
- * Le nouveau mois est payé en entier ; le reste de l'ancien devient un avoir,
- * que Stripe déduit du prélèvement suivant. Pas d'avoir si l'ancien était
- * impayé : Stripe en ferait un quand même, sur un mois jamais encaissé.
+ * Avec `avoir`, le reste de l'ancien est déduit des prélèvements suivants. Sans,
+ * il l'a déjà été (`bonPourLeReste`), ou l'ancien était impayé : Stripe ferait
+ * quand même un avoir, sur une période jamais encaissée.
  *
  * `false` s'il faut l'arrêter à la main : sans cela le client paierait deux
  * formules.
@@ -191,6 +241,38 @@ export async function arreterAbonnementRemplace(
     console.error(`[stripe] ancien abonnement ${abonnementId} non arrêté :`, erreur);
     return false;
   }
+}
+
+/**
+ * La carte qui règle un paiement devient celle des suivants.
+ *
+ * Stripe ne le fait pas de lui-même : un client qui réglait un refus avec une
+ * nouvelle carte aurait vu l'ancienne refusée de nouveau à l'échéance suivante.
+ * Ne lève pas : l'abonnement est ouvert, et ce réglage n'y change rien.
+ */
+export async function retenirDerniereCarte(abonnementId: string): Promise<void> {
+  try {
+    await getStripe().subscriptions.update(abonnementId, {
+      payment_settings: { save_default_payment_method: "on_subscription" },
+    });
+  } catch (erreur) {
+    console.error(`[stripe] carte non retenue pour ${abonnementId} :`, erreur);
+  }
+}
+
+/**
+ * Page de Stripe pour régler la facture refusée, avec n'importe quelle carte.
+ *
+ * L'espace client ne suffit pas : y changer sa carte ne règle pas la facture en
+ * attente, et le client aurait attendu la prochaine tentative, services coupés.
+ */
+export async function pagePourRegler(abonnementId: string): Promise<string | null> {
+  const { latest_invoice: facture } = await getStripe().subscriptions.retrieve(abonnementId, {
+    expand: ["latest_invoice"],
+  });
+  return facture && typeof facture === "object" && facture.status === "open"
+    ? (facture.hosted_invoice_url ?? null)
+    : null;
 }
 
 /** Page de Stripe où le client change sa carte, retrouve ses paiements et résilie. */

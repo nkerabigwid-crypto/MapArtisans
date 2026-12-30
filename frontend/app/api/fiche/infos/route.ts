@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { refusSiArrete } from "@/lib/server/acces/abonnement";
 import { lireJetonFiche } from "@/lib/server/avis/jeton";
 import { enregistrerInfos, lireInfosFiche } from "@/lib/server/fiche/preparation";
 import { getRepo } from "@/lib/server/repo";
@@ -12,7 +13,11 @@ export async function POST(request: NextRequest) {
   if (!id) return NextResponse.json({ error: "Ce lien n'est plus valable." }, { status: 404 });
   const infos = lireInfosFiche(corps);
   if (typeof infos === "string") return NextResponse.json({ error: infos }, { status: 400 });
-  return (await enregistrerInfos(getRepo(), id, infos))
+  const repo = getRepo();
+  const preparation = await repo.getPreparationFiche(id);
+  const arret = preparation && refusSiArrete(preparation);
+  if (arret) return arret;
+  return (await enregistrerInfos(repo, id, infos))
     ? NextResponse.json({ ok: true })
     : NextResponse.json(
         { error: "Votre fiche est déjà en ligne. Répondez à notre e-mail pour la changer." },

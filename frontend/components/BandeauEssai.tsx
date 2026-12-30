@@ -1,4 +1,5 @@
 import Link from "next/link";
+import EspaceClient from "@/components/EspaceClient";
 
 /**
  * Bandeau d'essai gratuit.
@@ -46,7 +47,21 @@ export default function BandeauEssai({
  * qu'on ne met plus à jour serait mensonger, et laisser naviguer entre des
  * écrans inertes n'a pas de sens.
  */
-export function AccesFerme({ message }: { message: string }) {
+export function AccesFerme({ message, impaye }: { message: string; impaye: boolean }) {
+  if (impaye) {
+    return (
+      <div className="essai-ferme">
+        <h1 className="essai-ferme-titre">Nos services sont arrêtés</h1>
+        <p className="essai-ferme-texte">{message}</p>
+        <EspaceClient payer className="essai-ferme-cta">
+          Payer maintenant
+        </EspaceClient>
+        <p className="essai-ferme-note">
+          <Link href="/abonnement">Changer de formule ou résilier</Link>
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="essai-ferme">
       <h1 className="essai-ferme-titre">Reprenons où vous en étiez</h1>
@@ -55,7 +70,7 @@ export function AccesFerme({ message }: { message: string }) {
         Voir les formules
       </Link>
       <p className="essai-ferme-note">
-        Sans engagement, résiliable en un clic. Rien n&apos;est supprimé.
+        Résiliable en un clic. Rien n&apos;est supprimé.
       </p>
     </div>
   );

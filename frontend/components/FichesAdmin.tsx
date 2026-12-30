@@ -10,6 +10,8 @@ interface Fiche {
   palier: string;
   etape: EtapePreparation;
   infos: InfosFiche | null;
+  /** Il ne paie plus : aucun travail à la main. */
+  arretee: boolean;
   depuis: string;
 }
 
@@ -46,7 +48,8 @@ export default function FichesAdmin({ fiches }: { fiches: Fiche[] }) {
       () => setMessage({ ok: false, texte: "Copie impossible, sélectionnez le texte." }),
     );
 
-  const de = (etape: EtapePreparation) => fiches.filter((f) => f.etape === etape);
+  const de = (etape: EtapePreparation) => fiches.filter((f) => f.etape === etape && !f.arretee);
+  const arretees = fiches.filter((f) => f.arretee);
   const enLigne = (f: Fiche) => (
     <button
       className="btn"
@@ -141,6 +144,18 @@ export default function FichesAdmin({ fiches }: { fiches: Fiche[] }) {
           </div>
         ))}
       </section>
+
+      {arretees.length > 0 && (
+        <section className="admin-bloc">
+          {titre("Arrêtés : ne plus rien faire pour eux", arretees.length)}
+          {arretees.map((f) => (
+            <div key={f.id} className="admin-ligne">
+              <span className="admin-label">{f.nom}</span>
+              <span className="admin-valeur">ne paie plus</span>
+            </div>
+          ))}
+        </section>
+      )}
     </>
   );
 }

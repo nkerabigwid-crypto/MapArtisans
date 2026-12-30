@@ -40,8 +40,8 @@ register(
 );
 
 const vraiFetch = globalThis.fetch;
-let envois, demandes, arrets, panneArret;
-let essai, checkout, gerer, webhook, repoMod, session, NextRequest;
+let envois, demandes, arrets, panneArret, abonnementStripe, bons, retenues;
+let essai, arret, checkout, gerer, webhook, repoMod, session, NextRequest;
 before(async () => {
   globalThis.fetch = async (url, init) => {
     assert.match(String(url), /resend\.com/, "aucun autre service ne doit être appelé");
@@ -50,6 +50,7 @@ before(async () => {
   };
   ({ NextRequest } = await import("next/server.js"));
   essai = await import("../../essai.ts");
+  arret = await import("../arret.ts");
   repoMod = await import("../../repo.ts");
   session = await import("../../session.ts");
   checkout = await import("../../../../app/api/paiement/checkout/route.ts");
@@ -68,6 +69,17 @@ before(async () => {
     if (panneArret) throw new Error("Stripe ne répond pas");
     arrets.push([id, p.prorate]);
   };
+  stripe.subscriptions.retrieve = async () => {
+    if (!abonnementStripe) throw new Error("Stripe ne répond pas");
+    return abonnementStripe;
+  };
+  stripe.subscriptions.update = async (id, p) => {
+    retenues.push([id, p.payment_settings.save_default_payment_method]);
+  };
+  stripe.coupons.create = async (p) => {
+    bons.push(p);
+    return { id: `bon_${bons.length}` };
+  };
   stripe.billingPortal.sessions.create = async (p) => ({ url: `https://stripe.exemple.test/${p.customer}` });
 });
 after(() => void (globalThis.fetch = vraiFetch));
@@ -77,6 +89,9 @@ beforeEach(() => {
   demandes = [];
   arrets = [];
   panneArret = false;
+  abonnementStripe = null;
+  bons = [];
+  retenues = [];
 });
 
 let n = 0;
@@ -100,15 +115,18 @@ async function stripeEnvoie(type, objet, id = `evt_f${++n}`) {
   );
   assert.equal(r.status, 200);
 }
-const souscrit = (u, planId, abonnement, joursEssai = 0) =>
+const souscrit = (u, planId, abonnement, joursEssai = 0, plus = {}) =>
   stripeEnvoie("checkout.session.completed", {
     id: `cs_${++n}`, client_reference_id: u.id, customer: "cus_1", subscription: abonnement,
-    metadata: { planId, userId: u.id, joursEssai: String(joursEssai) },
+    metadata: { planId, userId: u.id, joursEssai: String(joursEssai), ...plus },
   });
-const facture = (u, planId, abonnement, amount_paid, id = `in_f${++n}`) => ({
-  id, amount_paid,
-  parent: { subscription_details: { subscription: abonnement, metadata: { userId: u.id, planId } } },
+const facture = (u, planId, abonnement, amount_paid, id = `in_f${++n}`, periode = "mois") => ({
+  id, amount_paid, hosted_invoice_url: `https://stripe.exemple.test/regler/${id}`,
+  parent: { subscription_details: { subscription: abonnement, metadata: { userId: u.id, planId, periode } } },
 });
+const refuse = (u, abonnement = "sub_1") =>
+  stripeEnvoie("invoice.payment_failed", facture(u, "basique", abonnement, 0));
+const a = (adresse) => envois.filter((e) => [e.to].flat()[0] === adresse);
 const factures = () => envois.filter((e) => e.attachments?.length);
 
 describe("Qui a droit aux jours gratuits", () => {
@@ -239,4 +257,185 @@ test("une carte refusée en souscrivant ne coupe pas l'essai, et ne rouvre pas u
   await repo.majAbonnement({ userId: u.id, statut: "canceled" });
   await stripeEnvoie("invoice.payment_failed", facture(u, "essentiel", "sub_x", 0));
   assert.equal((await lire()).subscriptionStatus, "canceled");
+});
+
+describe("Payer à l'année, 10 % de moins", () => {
+  for (const [planId, centimes, parMois] of [
+    ["basique", 52920, 44.1],
+    ["essentiel", 106920, 89.1],
+    ["professionnel", 160920, 134.1],
+  ]) {
+    test(`${planId} : ${centimes / 100} CHF en une fois, une fois par an`, async () => {
+      const { u, lire } = await client();
+      assert.equal((await poster(checkout, u.id, { planId, periode: "an" })).status, 200);
+      const { price_data: prix } = demandes[0].line_items[0];
+      assert.deepEqual([prix.unit_amount, prix.recurring.interval], [centimes, "year"]);
+      assert.equal(demandes[0].subscription_data.metadata.periode, "an");
+
+      const repo = repoMod.getRepo();
+      const { creerFacture } = repo;
+      let designation;
+      repo.creerFacture = (f) => ((designation = f.designation), creerFacture.call(repo, f));
+      await souscrit(u, planId, "sub_1", 0, { periode: "an" });
+      await stripeEnvoie("invoice.paid", facture(u, planId, "sub_1", centimes, undefined, "an"));
+      const c = await lire();
+      // Notre revenu mensuel additionne `planAmount` : il reste par mois.
+      assert.deepEqual([c.periode, c.planAmount], ["an", parMois]);
+      assert.match(envois[0].text, new RegExp(`${(centimes / 100).toFixed(2)} CHF / an`));
+      assert.equal(factures().length, 1);
+      repo.creerFacture = creerFacture;
+      assert.match(designation, /— 1 an$/);
+    });
+  }
+
+  test("les jours gratuits de Basique valent aussi à l'année", async () => {
+    const { u } = await client();
+    await poster(checkout, u.id, { planId: "basique", periode: "an" });
+    assert.equal(demandes[0].subscription_data.trial_period_days, 14);
+  });
+
+  test("passer du mois à l'année : la même formule est permise, et le reste du mois est déduit", async () => {
+    const { u } = await client();
+    await souscrit(u, "essentiel", "sub_1");
+    const t = Date.now() / 1000;
+    // La moitié du mois est encore à lui.
+    abonnementStripe = {
+      status: "active",
+      items: { data: [{ current_period_start: t - 100_000, current_period_end: t + 100_000, price: { unit_amount: 9900 } }] },
+    };
+    assert.equal((await poster(checkout, u.id, { planId: "essentiel", periode: "mois" })).status, 409);
+    assert.equal((await poster(checkout, u.id, { planId: "essentiel", periode: "an" })).status, 200);
+    assert.ok(Math.abs(bons[0].amount_off - 4950) <= 1, String(bons[0].amount_off));
+    assert.deepEqual(demandes[0].discounts, [{ coupon: "bon_1" }]);
+    // Déjà déduit : un avoir en plus le lui rendrait deux fois.
+    await souscrit(u, "essentiel", "sub_2", 0, { periode: "an", ...demandes[0].metadata });
+    assert.deepEqual(arrets, [["sub_1", false]]);
+  });
+
+  test("un reste plus grand que le nouveau prix devient un avoir", async () => {
+    const { u } = await client();
+    await souscrit(u, "professionnel", "sub_1", 0, { periode: "an" });
+    const t = Date.now() / 1000;
+    abonnementStripe = {
+      status: "active",
+      items: { data: [{ current_period_start: t - 1, current_period_end: t + 31_536_000, price: { unit_amount: 160920 } }] },
+    };
+    await poster(checkout, u.id, { planId: "basique", periode: "mois" });
+    assert.equal(bons.length, 0);
+    assert.equal(demandes[0].discounts, undefined);
+    await souscrit(u, "basique", "sub_2", 0, demandes[0].metadata);
+    assert.deepEqual(arrets, [["sub_1", true]]);
+  });
+
+  test("si Stripe ne donne pas le reste, le paiement s'ouvre quand même", async () => {
+    const { u } = await client();
+    await souscrit(u, "basique", "sub_1");
+    assert.equal((await poster(checkout, u.id, { planId: "essentiel" })).status, 200);
+    assert.equal(demandes[0].metadata.resteDeduit, "non");
+  });
+});
+
+describe("Sans paiement, nos services s'arrêtent", () => {
+  const JOUR = 86_400_000;
+  const dans = (jours) => new Date(Date.now() + jours * JOUR);
+  // L'expéditeur : le planificateur ne connaît pas l'adresse de facturation.
+  const NOUS = "essai@exemple.test";
+
+  test("sept jours, comptés du premier refus et non du dernier", async () => {
+    const { u, lire } = await client();
+    await souscrit(u, "basique", "sub_1");
+    await refuse(u);
+    const echeance = (await lire()).gracePeriodEndsAt;
+    assert.ok(Math.abs(echeance - dans(7)) < 5000);
+    await new Promise((r) => setTimeout(r, 5));
+    await refuse(u);
+    assert.equal((await lire()).gracePeriodEndsAt.getTime(), echeance.getTime());
+
+    const c = await lire();
+    assert.equal(essai.accesAutorise(c, dans(6)).travailler, true);
+    const apres = essai.accesAutorise(c, dans(8));
+    assert.deepEqual([apres.ok, apres.travailler, apres.motif], [false, false, "impaye"]);
+
+    // Un seul e-mail pour les deux refus, avec le lien pour régler.
+    const lettres = a(u.email).filter((e) => /refusé/.test(e.subject));
+    assert.equal(lettres.length, 1);
+    assert.match(lettres[0].text, /stripe\.exemple\.test\/regler/);
+  });
+
+  test("à l'échéance : le client et nous sommes prévenus, une seule fois", async () => {
+    const { repo, u } = await client();
+    await souscrit(u, "basique", "sub_1");
+    await refuse(u);
+    envois = [];
+    assert.equal(await arret.annoncerArrets(repo, dans(6)), 0);
+    assert.equal(await arret.annoncerArrets(repo, dans(8)), 1);
+    assert.equal(await arret.annoncerArrets(repo, dans(9)), 0);
+    assert.match(a(u.email)[0].text, /nos services pour Plomberie Test sont arrêtés/);
+    assert.match(a(NOUS)[0].text, /À arrêter à la main/);
+    // Stripe finit par résilier : tout le monde le sait déjà.
+    await stripeEnvoie("customer.subscription.deleted", { id: "sub_1", metadata: { userId: u.id } });
+    assert.equal(envois.length, 2);
+  });
+
+  test("il paie : tout reprend, et le prochain refus lui redonne sept jours", async () => {
+    const { repo, u, lire } = await client();
+    await souscrit(u, "basique", "sub_1");
+    await refuse(u);
+    await arret.annoncerArrets(repo, dans(8));
+    envois = [];
+    await stripeEnvoie("invoice.paid", facture(u, "basique", "sub_1", 4900));
+    const c = await lire();
+    assert.equal(essai.accesAutorise(c, dans(30)).travailler, true);
+    assert.deepEqual([c.gracePeriodEndsAt, c.arretSignaleLe], [null, null]);
+    assert.ok(a(NOUS).some((e) => /^Reprendre le travail/.test(e.subject)));
+    await refuse(u);
+    assert.ok(Math.abs((await lire()).gracePeriodEndsAt - dans(7)) < 5000);
+  });
+
+  test("une résiliation nous prévient aussi", async () => {
+    const { u } = await client();
+    await souscrit(u, "basique", "sub_1");
+    envois = [];
+    await stripeEnvoie("customer.subscription.deleted", { id: "sub_1", metadata: { userId: u.id } });
+    assert.match(a(u.email)[0].text, /est terminé/);
+    assert.match(a(NOUS)[0].subject, /n'a plus d'abonnement/);
+  });
+
+  test("« Payer maintenant » ouvre la facture refusée, et la nouvelle carte est gardée", async () => {
+    const { u } = await client();
+    await souscrit(u, "basique", "sub_1");
+    assert.deepEqual(retenues, [["sub_1", "on_subscription"]]);
+    abonnementStripe = { latest_invoice: { status: "open", hosted_invoice_url: "https://stripe.exemple.test/regler" } };
+    const url = async (corps) => (await (await poster(gerer, u.id, corps)).json()).url;
+    assert.match(await url({ payer: true }), /regler$/);
+    assert.match(await url({}), /cus_1$/);
+    abonnementStripe = null;
+    assert.match(await url({ payer: true }), /cus_1$/);
+  });
+
+  test("les services qui nous coûtent répondent non", async () => {
+    const { repo, u } = await client();
+    const c = await repo.findCompanyForUser(u.id);
+    const fiche = await repo.upsertGoogleProfile({
+      companyId: c.id, googleLocationId: `sans-acces:${u.id}`, businessName: "Plomberie Test", city: "Sion",
+      placeId: "ChIJ_essai",
+    });
+    await repo.majAbonnement({ userId: u.id, statut: "canceled", planId: "professionnel" });
+    const ficheId = fiche?.id ?? (await repo.listProfilesForUser(u.id))[0].id;
+    for (const [chemin, corps] of [
+      ["posts", { ficheId, sujet: "conseil" }],
+      ["mots-cles", { profileId: ficheId, motCle: "plombier sion" }],
+      ["rendez-vous", { ficheId }],
+      ["avis/reponse", { ficheId, note: 5 }],
+      ["avis/demander", { profileId: ficheId, clientPhone: "+41791234567", phone: "+41791234567" }],
+      ["fiche/rechercher", { nom: "Plomberie", ville: "Sion" }],
+      ["fiche/rattacher", { jeton: "x" }],
+    ]) {
+      const route = await import(`../../../../app/api/${chemin}/route.ts`);
+      const r = await poster(route, u.id, corps);
+      const texte = JSON.stringify(await r.json());
+      assert.ok([402, 403].includes(r.status) && /arrêté/.test(texte), `${chemin} : ${r.status} ${texte}`);
+    }
+    assert.equal(envois.length, 0);
+  });
 });

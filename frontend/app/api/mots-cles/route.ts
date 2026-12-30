@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { refusSiArrete } from "@/lib/server/acces/abonnement";
 import { getRepo } from "@/lib/server/repo";
 import { verifySession, sessionCookie } from "@/lib/server/session";
 import { motsClesMax } from "@/lib/data";
@@ -38,6 +39,8 @@ export async function POST(request: NextRequest) {
   if ("erreur" in c) return c.erreur;
 
   const entreprise = await c.repo.getCompanyForProfile(c.fiche.id);
+  const arret = refusSiArrete(entreprise);
+  if (arret) return arret;
   const plafond = motsClesMax(entreprise?.planId ?? "basique");
   if ((await c.repo.compterMotsClesSuivis(c.fiche.id)) >= plafond) {
     return NextResponse.json(

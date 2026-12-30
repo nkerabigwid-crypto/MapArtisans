@@ -9,7 +9,7 @@ const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Même habillage que les autres messages au client : un bouton, puis notre signature. */
-function auClient(to: string, subject: string, lignes: string[], bouton: { texte: string; lien: string }): EmailMessage {
+export function auClient(to: string, subject: string, lignes: string[], bouton: { texte: string; lien: string }): EmailMessage {
   return {
     to,
     subject,
@@ -30,7 +30,7 @@ function auClient(to: string, subject: string, lignes: string[], bouton: { texte
   };
 }
 
-/** Le premier mois est encaissé : il nous manque ses informations. */
+/** Le premier paiement est encaissé : il nous manque ses informations. */
 export function composeEmailInfos(input: {
   to: string;
   companyName: string;
@@ -43,7 +43,7 @@ export function composeEmailInfos(input: {
     [
       input.relance
         ? `Nous attendons vos réponses pour préparer la fiche Google de ${input.companyName}.`
-        : `Merci, votre premier mois est payé. Nous préparons la fiche Google de ${input.companyName}.`,
+        : `Merci, votre paiement est reçu. Nous préparons la fiche Google de ${input.companyName}.`,
       "Répondez à quelques questions : adresse, horaires, services. Cinq minutes suffisent.",
       "Envoyez-nous aussi vos plus belles photos en réponse à ce message.",
       "Ne nous donnez jamais de mot de passe.",

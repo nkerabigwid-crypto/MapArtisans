@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { enregistrerDecision, lireAvisSaisi, preparerReponse } from "@/lib/server/avis/reponse";
-import { accesAutorise } from "@/lib/server/essai";
+import { refusSiArrete } from "@/lib/server/acces/abonnement";
 import { permisAujourdhui } from "@/lib/server/quotaJour";
 import { getRepo, type GoogleProfileRecord, type Repo } from "@/lib/server/repo";
 import { sessionCookie, verifySession } from "@/lib/server/session";
@@ -22,9 +22,8 @@ async function acces(
     typeof ficheId === "string" ? await repo.findProfileForUser(session.uid, ficheId) : null;
   if (!fiche) return { erreur: refus("Fiche introuvable.", 404) };
   const entreprise = await repo.getCompanyForProfile(fiche.id);
-  if (!entreprise || !accesAutorise(entreprise).travailler) {
-    return { erreur: refus("Votre abonnement est arrêté.", 403) };
-  }
+  const arret = refusSiArrete(entreprise);
+  if (arret) return { erreur: arret };
   return { repo, fiche };
 }
 

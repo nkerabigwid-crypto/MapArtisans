@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { refusSiArrete } from "@/lib/server/acces/abonnement";
 import { getRepo } from "@/lib/server/repo";
 import { verifySession, sessionCookie } from "@/lib/server/session";
 import { resolveEmailSender } from "@/lib/server/email/sender";
@@ -36,6 +37,8 @@ export async function POST(request: NextRequest) {
   if (!fiche || !utilisateur) {
     return NextResponse.json({ error: "Fiche introuvable." }, { status: 404 });
   }
+  const arret = refusSiArrete(await repo.getCompanyForProfile(fiche.id));
+  if (arret) return arret;
   const post = (await repo.listerPosts(fiche.id, 50)).find((p) => p.id === corps.postId);
   if (!post) {
     return NextResponse.json({ error: "Publication introuvable." }, { status: 404 });

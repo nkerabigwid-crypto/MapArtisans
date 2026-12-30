@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { refusSiArrete } from "@/lib/server/acces/abonnement";
 import { generateReviewQr } from "@/lib/server/qr";
 import { getRepo } from "@/lib/server/repo";
 import { verifySession, sessionCookie } from "@/lib/server/session";
@@ -29,7 +30,10 @@ export async function GET(request: NextRequest) {
   const session = await verifySession(request.cookies.get(sessionCookie.name)?.value);
   if (!session) return new NextResponse("Connectez-vous d'abord.", { status: 401 });
 
-  const [fiche] = await getRepo().listProfilesForUser(session.uid);
+  const repo = getRepo();
+  const arret = refusSiArrete(await repo.findCompanyForUser(session.uid));
+  if (arret) return arret;
+  const [fiche] = await repo.listProfilesForUser(session.uid);
   const placeId = fiche?.placeId;
   if (!placeId) {
     return new NextResponse("Fiche Google pas encore rattachee.", { status: 409 });

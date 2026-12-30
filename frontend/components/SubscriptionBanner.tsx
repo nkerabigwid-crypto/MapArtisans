@@ -9,9 +9,8 @@ interface SubscriptionBannerProps {
 /**
  * Bandeau de paiement en échec.
  *
- * Volontairement NON bloquant : l'artisan est un client en règle dont la carte
- * a été refusée. Le couper de ses avis n'accélère pas le paiement et abîme la
- * relation — on prévient, on donne une échéance, on laisse travailler.
+ * Affiché pendant les sept jours laissés pour régler. Ensuite `AccesFerme`
+ * remplace tout l'écran : Déo, 30.12.2026, sans paiement nos services s'arrêtent.
  *
  * Le message annonce une date d'interruption concrète plutôt qu'un vague
  * « veuillez régulariser » : c'est ce qui rend l'urgence lisible.
@@ -26,16 +25,17 @@ export default function SubscriptionBanner({ company }: SubscriptionBannerProps)
         <p className="sub-banner-body">
           {grace_period_ends_at ? (
             <>
-              Sans mise à jour, la gestion de votre fiche s&apos;interrompt le{" "}
-              <b>{formatDay(grace_period_ends_at)}</b>. Vos demandes d&apos;avis continuent de partir
-              jusque-là.
+              Sans paiement, tous nos services s&apos;arrêtent le{" "}
+              <b>{formatDay(grace_period_ends_at)}</b>.
             </>
           ) : (
-            <>Votre dernier prélèvement a échoué. Mettez à jour votre moyen de paiement.</>
+            <>Votre dernier prélèvement a échoué. Réglez-le par carte.</>
           )}
         </p>
       </div>
-      <EspaceClient className="btn sub-banner-btn">Mettre à jour le paiement</EspaceClient>
+      <EspaceClient payer className="btn sub-banner-btn">
+        Payer maintenant
+      </EspaceClient>
     </div>
   );
 }

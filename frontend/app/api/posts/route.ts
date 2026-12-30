@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { refusSiArrete } from "@/lib/server/acces/abonnement";
 import { getRepo } from "@/lib/server/repo";
 import { verifySession, sessionCookie } from "@/lib/server/session";
 import { openAiPostGenerator, SUJETS, type SujetPost } from "@/lib/server/ai/posts";
@@ -71,6 +72,8 @@ export async function POST(request: NextRequest) {
   }
 
   const entreprise = await repo.getCompanyForProfile(fiche.id);
+  const arret = refusSiArrete(entreprise);
+  if (arret) return arret;
   const plan = (entreprise?.planId ?? "basique") as PlanId;
   if (!PALIERS_AUTORISES.includes(plan)) {
     return NextResponse.json(

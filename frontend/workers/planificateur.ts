@@ -10,6 +10,7 @@
 import { getRepo, type Repo } from "@/lib/server/repo";
 import { composeRappelEssai, rappelFitsOneSegment } from "@/lib/server/sms/finEssai";
 import { resolveSmsSender } from "@/lib/server/sms/twilio";
+import { annoncerArrets } from "@/lib/server/paiement/arret";
 import { envoyerAvisDus } from "@/lib/server/sms/avisAutomatique";
 import { preparerPublicationsHebdo } from "@/lib/server/publications/hebdo";
 import { enqueuePendingReviews } from "@/lib/server/queue/reviewQueue";
@@ -141,6 +142,14 @@ async function tick() {
     if (avis > 0) console.log(`[planificateur] ${avis} avis mis en file`);
 
     await envoyerRappelsEssai(repo);
+
+    // L'accès est déjà fermé à l'échéance ; ici, on prévient le client et nous.
+    try {
+      const arrets = await annoncerArrets(repo);
+      if (arrets > 0) console.log(`[planificateur] ${arrets} arrêts pour impayé annoncés`);
+    } catch (erreur) {
+      console.error("[planificateur] annonces d'arrêt en échec :", erreur);
+    }
 
     /*
      * Demandes d'avis promises pour cette heure-ci. Avant les relevés, qui sont

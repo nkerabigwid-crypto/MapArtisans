@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { refusSiArrete } from "@/lib/server/acces/abonnement";
 import {
   getRepo,
   type GoogleProfileRecord,
@@ -107,6 +108,8 @@ export async function POST(request: NextRequest) {
   const fiche = await repo.findProfileForUser(session.uid, texte("ficheId", 100));
   if (!fiche) return NextResponse.json({ error: "Fiche introuvable." }, { status: 404 });
   const entreprise = await repo.getCompanyForProfile(fiche.id);
+  const arret = refusSiArrete(entreprise);
+  if (arret) return arret;
   if (entreprise?.planId !== "professionnel") {
     return NextResponse.json(
       { error: "L'agenda est inclus dans la formule Professionnel." },

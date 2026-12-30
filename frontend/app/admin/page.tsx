@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { verifySession, sessionCookie } from "@/lib/server/session";
+import { accesAutorise } from "@/lib/server/essai";
 import { getRepo } from "@/lib/server/repo";
 import GraphiqueAdmin from "@/components/GraphiqueAdmin";
 import { PLANS, libelleStatutAbonnement } from "@/lib/data";
@@ -105,7 +106,7 @@ export default async function Page() {
     repo.statistiquesAdmin(),
     repo.listerPreparationsFiche(),
   ]);
-  const aPreparer = preparations.filter((p) => !p.preteLe).length;
+  const aPreparer = preparations.filter((p) => !p.preteLe && accesAutorise(p).ok).length;
   const francs = (centimes: number) =>
     `${(centimes / 100).toLocaleString("fr-CH", { minimumFractionDigits: 2 })} CHF`;
   const nomPalier = (id: string) => PLANS.find((p) => p.id === id)?.name ?? id;

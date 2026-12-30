@@ -145,8 +145,10 @@ model Company {
   /// CHF uniquement, quel que soit le pays du client : l'éditeur est suisse et
   /// facture dans sa devise (migration 004, contrainte `currency = 'CHF'`).
   currency           String             @default("CHF") @db.Char(3)
-  /// Montant mensuel exprimé dans `currency`.
+  /// Montant mensuel exprimé dans `currency`, même payé à l'année.
   planAmount         Decimal?           @map("plan_amount") @db.Decimal(8, 2)
+  /// 'mois' ou 'an' (migration 036).
+  periodeFacturation String             @default("mois") @map("periode_facturation") @db.VarChar(4)
   stripeCustomerId   String?            @map("stripe_customer_id") @db.VarChar(255)
   /// L'abonnement en cours. Un ancien, remplacé, ne doit plus rien changer ici.
   stripeSubscriptionId String?          @map("stripe_subscription_id") @db.VarChar(255)
@@ -155,6 +157,8 @@ model Company {
   paymentFailedAt    DateTime?          @map("payment_failed_at") @db.Timestamptz(6)
   gracePeriodEndsAt  DateTime?          @map("grace_period_ends_at") @db.Timestamptz(6)
   canceledAt         DateTime?          @map("canceled_at") @db.Timestamptz(6)
+  /// Le client et nous avons été prévenus de l'arrêt. Vide dès qu'il paie.
+  arretSignaleLe     DateTime?          @map("arret_signale_le") @db.Timestamptz(6)
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
 
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)

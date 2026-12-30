@@ -23,7 +23,8 @@ import type {
 import { PREFIXE_AVIS_SAISI, normalizeEmail } from "./repo";
 import { genererWidgetKey } from "./assistant/access";
 import { idSansAcces } from "./google/identifiant";
-import { PLANS } from "@/lib/data";
+import { PLANS, lirePeriode, prixParMoisCentimes } from "@/lib/data";
+import { DELAI_IMPAYE_JOURS } from "./essai";
 
 /**
  * Dépôt PostgreSQL — l'implémentation de production.
@@ -217,18 +218,21 @@ function versEntreprise(r: any): CompanyRecord {
     planId: r.plan_id ?? "basique",
     country: r.country ?? "CH",
     planAmount: Number(r.plan_amount ?? 0),
+    periode: lirePeriode(r.periode_facturation),
     stripeCustomerId: r.stripe_customer_id ?? null,
     stripeSubscriptionId: r.stripe_subscription_id ?? null,
     subscriptionStatus: r.subscription_status ?? "trialing",
     paymentFailedAt: r.payment_failed_at ?? null,
     gracePeriodEndsAt: r.grace_period_ends_at ?? null,
     canceledAt: r.canceled_at ?? null,
+    arretSignaleLe: r.arret_signale_le ?? null,
     trialEndsAt: r.trial_ends_at ?? null,
     trialStartedAt: r.trial_started_at ?? null,
   } as CompanyRecord;
 }
 
-const PREPARATION = `SELECT p.*, c.user_id, c.company_name, c.plan_id
+const PREPARATION = `SELECT p.*, c.user_id, c.company_name, c.plan_id,
+       c.subscription_status, c.trial_ends_at, c.grace_period_ends_at
   FROM preparations_fiche p JOIN companies c ON c.id = p.company_id`;
 
 function versPreparation(r: any): PreparationFiche {
@@ -241,6 +245,9 @@ function versPreparation(r: any): PreparationFiche {
     infos: r.infos ?? null,
     infosLe: r.infos_le ?? null,
     preteLe: r.prete_le ?? null,
+    subscriptionStatus: r.subscription_status,
+    trialEndsAt: r.trial_ends_at ?? null,
+    gracePeriodEndsAt: r.grace_period_ends_at ?? null,
   };
 }
 
@@ -665,15 +672,53 @@ export const pgRepo: Repo = {
     if (palier) {
       // Le prix suit la formule : resté à 49, l'écran du client et notre revenu
       // mensuel auraient menti dès la première souscription à Essentiel.
-      valeurs.push(palier.id, palier.amount);
-      champs.push(`plan_id = $${valeurs.length - 1}`, `plan_amount = $${valeurs.length}`);
+      const periode = input.periode ?? "mois";
+      valeurs.push(palier.id, prixParMoisCentimes(palier, periode) / 100, periode);
+      const n = valeurs.length;
+      champs.push(`plan_id = $${n - 2}`, `plan_amount = $${n - 1}`, `periode_facturation = $${n}`);
     }
-    // `payment_failed_at` est effacé au retour à l'état actif : le laisser
-    // ferait afficher un bandeau d'impayé à un client qui a régularisé.
-    if (input.statut === "active") champs.push("payment_failed_at = NULL");
-    if (input.statut === "past_due") champs.push("payment_failed_at = now()");
+    // Tout est effacé au retour à l'état actif : une échéance oubliée couperait
+    // au prochain refus, sans aucun délai, un client qui avait régularisé.
+    if (input.statut === "active") {
+      champs.push(
+        "payment_failed_at = NULL",
+        "grace_period_ends_at = NULL",
+        "canceled_at = NULL",
+        "arret_signale_le = NULL",
+      );
+    }
+    // COALESCE : Stripe réessaie plusieurs fois, et chaque refus nous arrive.
+    // Seul le premier fixe l'échéance, sinon elle reculerait à chaque tentative.
+    if (input.statut === "past_due") {
+      valeurs.push(DELAI_IMPAYE_JOURS);
+      champs.push(
+        "payment_failed_at = COALESCE(payment_failed_at, now())",
+        `grace_period_ends_at = COALESCE(grace_period_ends_at, now() + make_interval(days => $${valeurs.length}))`,
+      );
+    }
+    if (input.statut === "canceled") champs.push("canceled_at = now()");
 
     await q(`UPDATE companies SET ${champs.join(", ")} WHERE user_id = $1`, valeurs);
+  },
+
+  async listerArretsASignaler(maintenant = new Date()) {
+    const r = await q(
+      `SELECT * FROM companies
+        WHERE subscription_status = 'past_due' AND arret_signale_le IS NULL
+          AND (grace_period_ends_at IS NULL OR grace_period_ends_at <= $1)
+        LIMIT 20`,
+      [maintenant],
+    );
+    return r.map(versEntreprise);
+  },
+
+  async marquerArretSignale(companyId) {
+    const r = await q(
+      `UPDATE companies SET arret_signale_le = now()
+        WHERE id = $1 AND arret_signale_le IS NULL RETURNING id`,
+      [companyId],
+    );
+    return r.length > 0;
   },
 
   async estDesabonne(phone) {
@@ -973,9 +1018,9 @@ export const pgRepo: Repo = {
       abonnesActifs: Number(abo[0].actifs),
       essaisEnCours: Number(abo[0].essais),
       essaisExpires: Number(abo[0].expires),
-      // `plan_amount` est en francs entiers en base ; le MRR s'exprime en
-      // centimes comme tous les montants du produit.
-      mrrCentimes: Number(abo[0].mrr) * 100,
+      // `plan_amount` est en francs par mois, avec des centimes à l'année ; le
+      // MRR s'exprime en centimes comme tous les montants du produit.
+      mrrCentimes: Math.round(Number(abo[0].mrr) * 100),
       // Pour mille et non pourcentage : avec trois comptes, un pourcentage
       // entier afficherait 33 % ou 0 %, jamais rien entre les deux.
       tauxConversionPourMille:
@@ -1116,8 +1161,7 @@ export const pgRepo: Repo = {
           -- bloquer la file de tous les autres.
           AND (c.subscription_status = 'active'
                OR (c.subscription_status = 'trialing' AND c.trial_ends_at > now())
-               OR (c.subscription_status = 'past_due'
-                   AND (c.grace_period_ends_at IS NULL OR c.grace_period_ends_at > now())))
+               OR (c.subscription_status = 'past_due' AND c.grace_period_ends_at > now()))
         ORDER BY k.last_scanned_at NULLS FIRST
         LIMIT $2`,
       [avant, limite],

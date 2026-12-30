@@ -165,6 +165,7 @@ export async function chargerTableauDeBord(
     // Le montant vient de la COLONNE, pas du catalogue : un client garde le
     // tarif auquel il a souscrit même si la grille change ensuite.
     plan_amount: entreprise.planAmount || plan?.amount || 0,
+    periode: entreprise.periode,
     payment_failed_at: versDateIso(entreprise.paymentFailedAt),
     grace_period_ends_at: versDateIso(entreprise.gracePeriodEndsAt),
     canceled_at: versDateIso(entreprise.canceledAt),

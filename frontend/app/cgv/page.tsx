@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import PageLegale from "@/components/PageLegale";
-import { PLANS } from "@/lib/data";
+import { PLANS, REMISE_ANNUELLE, formatPrix, prixCentimes } from "@/lib/data";
 import { identiteEditeur } from "@/lib/legal";
+import { DELAI_IMPAYE_JOURS } from "@/lib/server/essai";
 
 /**
  * Rendu à CHAQUE requête, jamais figé à la construction.
@@ -90,7 +91,8 @@ export default function CgvPage() {
           <thead>
             <tr>
               <th>Formule</th>
-              <th>Prix mensuel</th>
+              <th>Prix par mois</th>
+              <th>Prix par an (-{REMISE_ANNUELLE} %)</th>
               <th>Établissements</th>
             </tr>
           </thead>
@@ -98,13 +100,19 @@ export default function CgvPage() {
             {PLANS.map((p) => (
               <tr key={p.id}>
                 <td>{p.name}</td>
-                <td>{p.amount} CHF</td>
+                <td>{formatPrix(prixCentimes(p, "mois"))} CHF</td>
+                <td>{formatPrix(prixCentimes(p, "an"))} CHF</td>
                 <td>{p.maxProfiles}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <p>
+        Au mois, le prix est payé au début de chaque mois. À l&apos;année, il est payé en une fois
+        pour douze mois, puis à chaque date anniversaire. L&apos;abonnement se renouvelle seul
+        jusqu&apos;à sa résiliation.
+      </p>
       <p>
         Prix en francs suisses, quel que soit le pays du client — l&apos;éditeur est suisse et
         facture dans sa devise.
@@ -119,19 +127,26 @@ export default function CgvPage() {
         jours gratuits.
       </p>
       <p>
-        Les formules Essentiel et Professionnel n&apos;ont pas d&apos;essai : le premier mois est
-        payé à la souscription.
+        Les formules Essentiel et Professionnel n&apos;ont pas d&apos;essai : le premier mois, ou
+        la première année, est payé à la souscription.
       </p>
 
-      <h2 className="legal-h2">5. Résiliation</h2>
+      <h2 className="legal-h2">5. Résiliation et non-paiement</h2>
       <p>
         À tout moment depuis les réglages du compte, sans préavis ni frais de sortie.
-        L&apos;abonnement reste actif jusqu&apos;à la fin de la période déjà réglée. Aucun
-        remboursement au prorata n&apos;est prévu.
+        L&apos;abonnement reste actif jusqu&apos;à la fin du mois ou de l&apos;année déjà réglés.
+        Aucun remboursement au prorata n&apos;est prévu.
       </p>
       <p>
-        Lors d&apos;un changement de formule, le premier mois de la nouvelle est payé
-        immédiatement ; la part non utilisée de l&apos;ancienne est déduite des paiements suivants.
+        Lors d&apos;un changement de formule, la nouvelle est payée immédiatement, moins la part non
+        utilisée de l&apos;ancienne. Si cette part dépasse le nouveau prix, elle est déduite des
+        paiements suivants.
+      </p>
+      <p>
+        Lorsqu&apos;un paiement est refusé, le client en est averti par e-mail et dispose de{" "}
+        {DELAI_IMPAYE_JOURS} jours pour le régler. Passé ce délai, tous les services
+        s&apos;arrêtent, y compris le travail fait sur sa fiche Google et ses réseaux sociaux. Ses
+        données sont conservées, et les services reprennent dès le paiement.
       </p>
 
       <h2 className="legal-h2">6. Accès à votre fiche Google</h2>

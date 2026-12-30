@@ -3020,6 +3020,7 @@ a:has(button) { color: inherit; text-decoration: none; }
   text-align: center;
   text-decoration: none;
 }
+button.essai-ferme-cta { width: 100%; border: 0; font-family: inherit; cursor: pointer; }
 
 .essai-ferme-note {
   margin: var(--s-3) 0 0;
@@ -3412,3 +3413,16 @@ button.lp-btn:not(.ghost) { border: 0; }
 /* Jours gratuits restants, sur la seule formule qui en offre. */
 .plan-essai { margin: 0.6rem 0 0.9rem; text-align: center; font-weight: 600; color: var(--accent); }
 .plan-gerer { margin: 1.5rem 0; text-align: center; }
+
+/* Payer au mois ou à l'année : au-dessus des formules, accueil et /abonnement. */
+.choix-periode {
+  display: flex; width: fit-content; max-width: 100%; margin: 0 auto 2.2rem; padding: 0.25rem;
+  background: var(--paper-raised); border: 1px solid var(--line); border-radius: 999px;
+}
+.choix-periode button {
+  min-height: 2.75rem; padding: 0 1.2rem; border: 0; border-radius: 999px; background: none;
+  color: var(--ink-soft); font: inherit; font-size: var(--t-sm); font-weight: 600; cursor: pointer;
+}
+.choix-periode button[aria-pressed="true"] { background: var(--bouton); color: var(--bouton-ink); }
+.choix-periode button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plan-economie { font-weight: 600; color: var(--accent); }

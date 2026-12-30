@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { refusSiArrete } from "@/lib/server/acces/abonnement";
 import { lireJetonAvis } from "@/lib/server/avis/jeton";
 import { enregistrerDecision } from "@/lib/server/avis/reponse";
 import { getRepo } from "@/lib/server/repo";
@@ -19,6 +20,9 @@ export async function POST(request: NextRequest) {
   if (!avis || typeof corps?.accord !== "boolean") {
     return NextResponse.json({ error: "Ce lien n'est plus valable." }, { status: 404 });
   }
+  // Son accord nous fait publier la réponse à la main : plus pour un impayé.
+  const arret = refusSiArrete(await repo.getCompanyForProfile(avis.googleProfileId));
+  if (arret) return arret;
   const r = await enregistrerDecision(repo, avis, { accord: corps.accord, texte: corps.texte });
   return r.ok
     ? NextResponse.json({ ok: true })

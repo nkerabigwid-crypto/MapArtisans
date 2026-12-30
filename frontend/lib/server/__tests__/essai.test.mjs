@@ -106,7 +106,15 @@ describe("Accès", () => {
       T0,
     );
     assert.equal(v.ok, false);
-    assert.equal(v.motif, "resilie");
+    assert.equal(v.motif, "impaye");
+  });
+
+  test("un impayé sans échéance est coupé, et non servi pour toujours", () => {
+    const v = accesAutorise(
+      { subscriptionStatus: "past_due", trialEndsAt: null, gracePeriodEndsAt: null },
+      T0,
+    );
+    assert.deepEqual([v.ok, v.travailler], [false, false]);
   });
 
   test("un compte résilié est fermé", () => {

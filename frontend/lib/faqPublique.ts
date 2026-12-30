@@ -206,9 +206,10 @@ export const FAQ_PUBLIQUE: SectionFaq[] = [
       {
         question: "Puis-je arrêter quand je veux ?",
         reponse:
-          "<p>Oui, en un clic depuis vos réglages, sans engagement ni frais de sortie. " +
+          "<p>Oui, en un clic depuis vos réglages, sans frais de sortie. L'abonnement reste " +
+          "actif jusqu'à la fin du mois ou de l'année déjà payés. " +
           "L'essai de quatorze jours concerne la formule Basique et ne demande pas de carte " +
-          "bancaire. Essentiel et Professionnel se paient dès le premier mois.</p>" +
+          "bancaire. Essentiel et Professionnel se paient à la souscription.</p>" +
           "<p>Votre fiche Google reste la vôtre : les demandes d'avis s'arrêtent, rien n'est " +
           "supprimé.</p>",
       },

@@ -13,9 +13,9 @@ import { genererWidgetKey } from "./assistant/access";
 import { hashPassword } from "./password";
 import type { AgencyBrandingRecord } from "./branding";
 import { pgRepo } from "./pgRepo";
-import { accesAutorise } from "./essai";
+import { DELAI_IMPAYE_JOURS, accesAutorise, type EtatAbonnement } from "./essai";
 import { idSansAcces } from "./google/identifiant";
-import { PLANS } from "@/lib/data";
+import { PLANS, prixParMoisCentimes, type Periode } from "@/lib/data";
 
 /**
  * Accès aux données, derrière une interface.
@@ -275,7 +275,7 @@ export interface FactureRecord {
 }
 
 /** Une fiche Google à préparer, lancée par le premier mois encaissé. */
-export interface PreparationFiche {
+export interface PreparationFiche extends EtatAbonnement {
   companyId: string;
   userId: string;
   companyName: string;
@@ -301,7 +301,9 @@ export interface CompanyRecord {
   // --- Abonnement. Colonnes présentes depuis l'origine, exposées seulement
   // maintenant : le tableau de bord affichait un abonnement de démonstration.
   country: string;
+  /** Par mois, même à l'année. */
   planAmount: number;
+  periode: Periode;
   stripeCustomerId: string | null;
   /** Abonnement Stripe en cours. `null` avant la première souscription. */
   stripeSubscriptionId: string | null;
@@ -309,6 +311,8 @@ export interface CompanyRecord {
   paymentFailedAt: Date | null;
   gracePeriodEndsAt: Date | null;
   canceledAt: Date | null;
+  /** L'arrêt a été annoncé au client et à nous. `null` dès qu'il paie. */
+  arretSignaleLe: Date | null;
   /**
    * Fin de l'essai gratuit. `null` = aucun essai en cours.
    *
@@ -593,7 +597,13 @@ export interface Repo {
     stripeCustomerId?: string | null;
     stripeSubscriptionId?: string | null;
     planId?: string | null;
+    /** Va avec `planId`. Absente, la formule est au mois. */
+    periode?: Periode;
   }): Promise<void>;
+  /** Impayés dont le délai est passé, et dont l'arrêt n'a pas été annoncé. */
+  listerArretsASignaler(maintenant?: Date): Promise<CompanyRecord[]>;
+  /** `true` la première fois seulement, jusqu'au prochain paiement. */
+  marquerArretSignale(companyId: string): Promise<boolean>;
 
   // --- Demandes d'avis après intervention.
   /**
@@ -1056,12 +1066,14 @@ async function seed() {
     planId: "professionnel",
     country: "CH",
     planAmount: 149,
+    periode: "mois",
     stripeCustomerId: null,
     stripeSubscriptionId: null,
     subscriptionStatus: "active",
     paymentFailedAt: null,
     gracePeriodEndsAt: null,
     canceledAt: null,
+    arretSignaleLe: null,
     // Entreprises de démonstration : abonnées, donc hors essai.
     trialEndsAt: null,
     trialStartedAt: null,
@@ -1101,12 +1113,14 @@ async function seed() {
     planId: "professionnel",
     country: "CH",
     planAmount: 149,
+    periode: "mois",
     stripeCustomerId: null,
     stripeSubscriptionId: null,
     subscriptionStatus: "active",
     paymentFailedAt: null,
     gracePeriodEndsAt: null,
     canceledAt: null,
+    arretSignaleLe: null,
     // Entreprises de démonstration : abonnées, donc hors essai.
     trialEndsAt: null,
     trialStartedAt: null,
@@ -1154,12 +1168,14 @@ async function seed() {
     planId: "professionnel",
     country: "CH",
     planAmount: 149,
+    periode: "mois",
     stripeCustomerId: null,
     stripeSubscriptionId: null,
     subscriptionStatus: "active",
     paymentFailedAt: null,
     gracePeriodEndsAt: null,
     canceledAt: null,
+    arretSignaleLe: null,
     // Entreprises de démonstration : abonnées, donc hors essai.
     trialEndsAt: null,
     trialStartedAt: null,
@@ -1283,12 +1299,14 @@ export const memoryRepo: Repo = {
       // Un compte neuf naît en essai, au tarif du palier d'entrée. Le webhook
       // Stripe le fera passer en `active` au premier paiement encaissé.
       planAmount: 49,
+      periode: "mois",
       stripeCustomerId: null,
       stripeSubscriptionId: null,
       subscriptionStatus: "trialing",
       paymentFailedAt: null,
       gracePeriodEndsAt: null,
       canceledAt: null,
+      arretSignaleLe: null,
       // NULL : l'essai démarre au rattachement de la fiche, pas ici. Voir
       // pgRepo.createCompany — le double doit refuser ce que la base refuse.
       trialEndsAt: null,
@@ -1299,7 +1317,9 @@ export const memoryRepo: Repo = {
   },
   async findCompanyForUser(userId) {
     await seed();
-    return [...companies.values()].find((c) => c.userId === userId) ?? null;
+    // Une copie, comme une ligne lue en base : l'appelant compare avant et après.
+    const c = [...companies.values()].find((x) => x.userId === userId);
+    return c ? { ...c } : null;
   },
 
   async upsertGoogleProfile(input) {
@@ -1438,7 +1458,10 @@ export const memoryRepo: Repo = {
     const p = preparations.get(companyId);
     const c = companies.get(companyId);
     if (!p || !c) return null;
-    return { companyId, userId: c.userId, companyName: c.companyName, planId: c.planId, ...p };
+    const { userId, companyName, planId, subscriptionStatus, trialEndsAt, gracePeriodEndsAt } = c;
+    return {
+      companyId, userId, companyName, planId, subscriptionStatus, trialEndsAt, gracePeriodEndsAt, ...p,
+    };
   },
 
   async listerPreparationsFiche() {
@@ -1537,13 +1560,42 @@ export const memoryRepo: Repo = {
       if (input.stripeCustomerId) c.stripeCustomerId = input.stripeCustomerId;
       if (input.stripeSubscriptionId) c.stripeSubscriptionId = input.stripeSubscriptionId;
       const palier = PLANS.find((p) => p.id === input.planId);
-      if (palier) Object.assign(c, { planId: palier.id, planAmount: palier.amount });
-      // Mêmes règles que la requête SQL : la date d'échec est effacée au retour
-      // à l'état actif, et posée au passage en impayé.
-      if (input.statut === "active") c.paymentFailedAt = null;
-      if (input.statut === "past_due") c.paymentFailedAt = new Date();
+      if (palier) {
+        const periode = input.periode ?? "mois";
+        const planAmount = prixParMoisCentimes(palier, periode) / 100;
+        Object.assign(c, { planId: palier.id, periode, planAmount });
+      }
+      // Mêmes règles que la requête SQL.
+      if (input.statut === "active") {
+        Object.assign(c, {
+          paymentFailedAt: null,
+          gracePeriodEndsAt: null,
+          canceledAt: null,
+          arretSignaleLe: null,
+        });
+      }
+      if (input.statut === "past_due") {
+        c.paymentFailedAt ??= new Date();
+        c.gracePeriodEndsAt ??= new Date(Date.now() + DELAI_IMPAYE_JOURS * 86_400_000);
+      }
       if (input.statut === "canceled") c.canceledAt = new Date();
     }
+  },
+  async listerArretsASignaler(maintenant = new Date()) {
+    await seed();
+    return [...companies.values()].filter(
+      (c) =>
+        c.subscriptionStatus === "past_due" &&
+        !c.arretSignaleLe &&
+        !accesAutorise(c, maintenant).ok,
+    );
+  },
+  async marquerArretSignale(companyId) {
+    await seed();
+    const c = companies.get(companyId);
+    if (!c || c.arretSignaleLe) return false;
+    c.arretSignaleLe = new Date();
+    return true;
   },
   async estDesabonne(phone) {
     await seed();
@@ -1699,7 +1751,7 @@ export const memoryRepo: Repo = {
       abonnesActifs: actifs.length,
       essaisEnCours: enEssai.length,
       essaisExpires: expires.length,
-      mrrCentimes: actifs.reduce((n, c) => n + c.planAmount * 100, 0),
+      mrrCentimes: Math.round(actifs.reduce((n, c) => n + c.planAmount * 100, 0)),
       tauxConversionPourMille:
         users.size > 0 ? Math.round((actifs.length / users.size) * 1000) : 0,
       parJour: serie(30, "jour"),

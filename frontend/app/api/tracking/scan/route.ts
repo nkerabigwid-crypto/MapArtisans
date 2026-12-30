@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifySession, sessionCookie } from "@/lib/server/session";
+import { refusSiArrete } from "@/lib/server/acces/abonnement";
 import { getRepo } from "@/lib/server/repo";
 import {
   classifyScan,
@@ -55,6 +56,9 @@ export async function POST(request: NextRequest) {
   if (!profile) {
     return NextResponse.json({ error: "Fiche introuvable." }, { status: 404 });
   }
+
+  const arret = refusSiArrete(await repo.getCompanyForProfile(profile.id));
+  if (arret) return arret;
 
   const classified = classifyScan(parsedPoints);
   const summary = summarizeScan(classified);

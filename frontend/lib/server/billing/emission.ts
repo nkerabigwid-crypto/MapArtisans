@@ -3,7 +3,7 @@
 import { genererFacturePdf } from "./invoice";
 import { emetteurCourant, regimeTvaCourant } from "./config";
 import { resolveEmailSender, type EmailSender } from "@/lib/server/email/sender";
-import { PLANS, type PlanId } from "@/lib/data";
+import { PLANS, prixCentimes, type Periode, type PlanId } from "@/lib/data";
 import type { Repo } from "@/lib/server/repo";
 
 /**
@@ -24,19 +24,18 @@ export interface DepsEmission {
 }
 
 /** Ce qu'un artisan lit dans son relevé bancaire, donc ce qu'il doit relire ici. */
-function designationPour(planId: PlanId): string {
+function designationPour(planId: PlanId, periode: Periode): string {
   const plan = PLANS.find((p) => p.id === planId);
-  return plan
-    ? `Abonnement MapArtisans ${plan.name} — 1 mois`
-    : "Abonnement MapArtisans — 1 mois";
+  const duree = periode === "an" ? "1 an" : "1 mois";
+  return `Abonnement MapArtisans ${plan ? `${plan.name} ` : ""}— ${duree}`;
 }
 
-function montantCentimesPour(planId: PlanId): number | null {
+function montantCentimesPour(planId: PlanId, periode: Periode): number | null {
   const plan = PLANS.find((p) => p.id === planId);
   // Un plan inconnu ne doit pas produire une facture à 0 CHF : mieux vaut ne pas
   // émettre et le voir dans les journaux qu'envoyer un document faux, qu'on ne
   // peut plus retirer de la comptabilité du client.
-  return plan ? plan.amount * 100 : null;
+  return plan ? prixCentimes(plan, periode) : null;
 }
 
 /**
@@ -59,6 +58,8 @@ export async function emettreFacture(
      */
     raisonSocialeClient?: string | null;
     planId: PlanId | null;
+    /** Absente : au mois. */
+    periode?: Periode;
     /** Somme réellement encaissée. Un changement de formule la réduit d'un avoir. */
     montantCentimes?: number;
     /** Identifiant Stripe du paiement : un message répété retrouve la même facture. */
@@ -71,7 +72,8 @@ export async function emettreFacture(
       console.error("[facture] paiement sans planId, aucune facture émise");
       return null;
     }
-    const auCatalogue = montantCentimesPour(input.planId);
+    const periode = input.periode ?? "mois";
+    const auCatalogue = montantCentimesPour(input.planId, periode);
     if (auCatalogue === null) {
       console.error(`[facture] plan inconnu « ${input.planId} », aucune facture émise`);
       return null;
@@ -88,7 +90,7 @@ export async function emettreFacture(
       userId: input.userId,
       clientNom: input.raisonSocialeClient?.trim() || input.email,
       clientEmail: input.email,
-      designation: designationPour(input.planId),
+      designation: designationPour(input.planId, periode),
       montantCentimes,
       devise: "CHF",
       tvaIde: regime.assujetti ? regime.numeroIde : null,

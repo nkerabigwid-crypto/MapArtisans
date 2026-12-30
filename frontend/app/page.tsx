@@ -7,7 +7,8 @@ import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { BlurFade } from "@/components/ui/blur-fade";
 import { DotPattern } from "@/components/ui/dot-pattern";
 import { Marquee } from "@/components/ui/marquee";
-import { PLANS, decouperFonctions, geoGrid, getGridStatus } from "@/lib/data";
+import Tarifs from "@/components/marketing/Tarifs";
+import { PLANS, geoGrid, getGridStatus } from "@/lib/data";
 import { TRADE_LABELS } from "@/lib/trades";
 import GainSimulator from "@/components/marketing/GainSimulator";
 import EntetePublic from "@/components/EntetePublic";
@@ -75,7 +76,7 @@ const FAQ = [
   },
   {
     q: "Puis-je annuler à tout moment ?",
-    a: "Oui, en un clic depuis vos réglages. Sans engagement, sans frais de sortie. L'abonnement reste actif jusqu'à la fin du mois déjà payé.",
+    a: "Oui, en un clic depuis vos réglages. Sans frais de sortie. L'abonnement reste actif jusqu'à la fin du mois ou de l'année déjà payés.",
   },
   {
     q: "Combien de temps avant de voir un résultat ?",
@@ -309,55 +310,18 @@ export default function LandingPage() {
       <section className="lp-section" id="tarifs">
         <BlurFade delay={0.05} inView>
           <p className="lp-label">Tarifs</p>
-          <h2 className="lp-h2">Abonnement sans engagement. Résiliable en un clic.</h2>
+          <h2 className="lp-h2">Au mois ou à l&apos;année. Résiliable en un clic.</h2>
           <p className="lp-lede">
             Nous faisons ce que Google recommande pour faire monter votre fiche Google vers les
             premiers résultats, et vous voyez votre position chaque semaine.
           </p>
           <p className="lp-lede">
-            Quatorze jours d&apos;essai gratuit avec Basique, sans carte bancaire. Tarifs en francs
-            suisses.
+            Quatorze jours d&apos;essai gratuit avec Basique, sans carte bancaire. Payer
+            l&apos;année d&apos;avance coûte 10 % de moins. Tarifs en francs suisses.
           </p>
         </BlurFade>
 
-        <div className="lp-plans">
-          {PLANS.map((plan, i) => {
-            const { titre, restantes, aVenir } = decouperFonctions(plan.features);
-            return (
-            <BlurFade key={plan.id} delay={0.12 + i * 0.08} inView className="lp-plan-fade">
-              <div className={`lp-plan${plan.recommended ? " featured" : ""}`}>
-                {plan.recommended && <div className="lp-plan-flag">Recommandé</div>}
-                <div className="lp-plan-name">{plan.name}</div>
-                <p className="lp-plan-aud">{plan.audience}</p>
-                {/* Le prix vient APRÈS l'audience, comme sur /abonnement :
-                    on sait d'abord à qui la formule s'adresse. */}
-                <div className="lp-plan-price">
-                  {plan.amount} <span className="plan-cur">CHF</span>
-                  <span className="plan-per">par mois, sans engagement</span>
-                </div>
-                <p className="plan-list-titre">{titre}</p>
-                <ul className="lp-plan-list">
-                  {restantes.map((f) => (
-                    <li key={f}>{f}</li>
-                  ))}
-                </ul>
-                {aVenir.map((f) => (
-                  <p key={f} className="plan-bientot">
-                    {f}
-                  </p>
-                ))}
-                <Link
-                  href={plan.id === "basique" ? "/onboarding" : `/onboarding?formule=${plan.id}`}
-                  className={`lp-btn lp-plan-cta${plan.recommended ? "" : " ghost"}`}
-                >
-                  {/* Déo, 30.12.2026 : l'essai reste seulement pour Basique. */}
-                  {plan.id === "basique" ? "Essayer 14 jours" : `Choisir ${plan.name}`}
-                </Link>
-              </div>
-            </BlurFade>
-            );
-          })}
-        </div>
+        <Tarifs />
       </section>
 
       {/* ---------------- 7. FAQ ---------------- */}

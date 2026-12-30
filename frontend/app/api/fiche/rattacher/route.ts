@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { refusSiArrete } from "@/lib/server/acces/abonnement";
 import { getRepo } from "@/lib/server/repo";
 import { verifySession, sessionCookie } from "@/lib/server/session";
 import { rattacherFiche, RattachementRefuse } from "@/lib/server/google/rattachement";
@@ -27,6 +28,8 @@ export async function POST(request: NextRequest) {
   if (!entreprise) {
     return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
   }
+  const arret = refusSiArrete(entreprise);
+  if (arret) return arret;
 
   try {
     const fiche = await rattacherFiche(repo, entreprise, corps.jeton, motCle);

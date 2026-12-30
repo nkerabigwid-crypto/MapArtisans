@@ -3,7 +3,7 @@ import { getRepo } from "@/lib/server/repo";
 import { verifySession, sessionCookie } from "@/lib/server/session";
 import { joursOfferts } from "@/lib/server/essai";
 import { creerSessionCheckout } from "@/lib/server/paiement/stripe";
-import { PLANS, type PlanId } from "@/lib/data";
+import { PLANS, lirePeriode, type PlanId } from "@/lib/data";
 import { SITE_URL } from "@/lib/site";
 
 export const runtime = "nodejs";
@@ -31,7 +31,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Requête illisible." }, { status: 400 });
   }
 
-  const { planId } = (corps ?? {}) as { planId?: unknown };
+  const { planId, ...reste } = (corps ?? {}) as { planId?: unknown; periode?: unknown };
+  const periode = lirePeriode(reste.periode);
   if (typeof planId !== "string" || !PLANS.some((p) => p.id === planId)) {
     return NextResponse.json({ error: "Formule inconnue." }, { status: 400 });
   }
@@ -47,19 +48,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Terminez d'abord votre inscription." }, { status: 409 });
   }
   // Un second abonnement identique serait prélevé en plus du premier. Une carte
-  // refusée se change dans l'espace client, pas en souscrivant de nouveau.
+  // refusée se règle sur sa facture, pas en souscrivant de nouveau.
   const abonne = ["active", "past_due"].includes(entreprise.subscriptionStatus);
-  if (abonne && entreprise.planId === planId) {
+  if (abonne && entreprise.planId === planId && entreprise.periode === periode) {
     return NextResponse.json({ error: "C'est déjà votre formule." }, { status: 409 });
   }
 
   try {
     const { url } = await creerSessionCheckout({
       planId: planId as PlanId,
+      periode,
       userId: utilisateur.id,
       email: utilisateur.email,
       joursEssai: joursOfferts(planId as PlanId, entreprise),
       stripeCustomerId: entreprise.stripeCustomerId,
+      // Un impayé n'a pas de reste : sa période n'a jamais été encaissée.
+      abonnementRemplace:
+        entreprise.subscriptionStatus === "active" ? entreprise.stripeSubscriptionId : null,
       baseUrl: SITE_URL,
     });
     return NextResponse.json({ url });

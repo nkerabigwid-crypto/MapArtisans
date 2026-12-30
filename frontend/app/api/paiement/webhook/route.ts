@@ -1,12 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
 import { getRepo } from "@/lib/server/repo";
-import { arreterAbonnementRemplace, verifierSignature } from "@/lib/server/paiement/stripe";
+import {
+  arreterAbonnementRemplace,
+  retenirDerniereCarte,
+  verifierSignature,
+} from "@/lib/server/paiement/stripe";
+import {
+  prevenirPaiementRefuse,
+  signalerArret,
+  signalerReprise,
+} from "@/lib/server/paiement/arret";
 import { envoyerBienvenue } from "@/lib/server/email/bienvenue";
 import { resolveEmailSender } from "@/lib/server/email/sender";
 import { emettreFacture } from "@/lib/server/billing/emission";
 import { lancerPreparation } from "@/lib/server/fiche/preparation";
-import { PLANS, type PlanId } from "@/lib/data";
+import { PLANS, lirePeriode, prixCentimes, type Periode, type PlanId } from "@/lib/data";
 
 export const runtime = "nodejs";
 // Jamais mise en cache : chaque événement est unique et doit atteindre le code.
@@ -87,21 +96,28 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
       const abonnementId = identifiant(session.subscription);
       const avant = await repo.findCompanyForUser(userId);
       const ancien = avant?.stripeSubscriptionId ?? null;
-      const enRegle = avant?.subscriptionStatus === "active";
+      const periode = lirePeriode(session.metadata?.periode);
+      // Le reste de l'ancienne formule est un avoir, sauf s'il a déjà été déduit
+      // du prix, ou s'il n'a jamais été payé.
+      const avoir =
+        avant?.subscriptionStatus === "active" && session.metadata?.resteDeduit !== "oui";
       await repo.majAbonnement({
         userId,
         statut: "active",
         stripeCustomerId: identifiant(session.customer),
         stripeSubscriptionId: abonnementId,
         planId: session.metadata?.planId ?? null,
+        periode,
       });
+      if (abonnementId) await retenirDerniereCarte(abonnementId);
+      if (avant) await signalerReprise(repo, avant);
 
       const utilisateur = await repo.findUserById(userId);
 
       // Il a changé de formule. Le nouvel abonnement est enregistré AVANT d'arrêter
       // l'ancien : Stripe nous annoncera cet arrêt, et il ne doit couper personne.
       if (ancien && abonnementId && ancien !== abonnementId) {
-        if (!(await arreterAbonnementRemplace(ancien, { avoir: enRegle }))) {
+        if (!(await arreterAbonnementRemplace(ancien, { avoir }))) {
           await signalerDoublePrelevement(ancien, utilisateur?.email ?? userId);
         }
       }
@@ -126,7 +142,8 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
             abonnement: palier
               ? {
                   palier: palier.name,
-                  montantCentimes: palier.amount * 100,
+                  montantCentimes: prixCentimes(palier, periode),
+                  periode,
                   premierPrelevement:
                     jours > 0 ? new Date((evenement.created + jours * 86_400) * 1000) : null,
                 }
@@ -148,7 +165,7 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
        */
       const facture = evenement.data.object as Stripe.Invoice;
       if (facture.amount_paid <= 0) break;
-      const { userId, planId, abonnementId } = lireAbonnement(facture);
+      const { userId, planId, periode, abonnementId } = lireAbonnement(facture);
       const utilisateur = userId ? await repo.findUserById(userId) : null;
       if (!userId || !utilisateur) {
         console.error(`[stripe] facture ${facture.id} payée sans utilisateur connu.`);
@@ -167,11 +184,12 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
         entreprise.subscriptionStatus !== "canceled" &&
         (!enCours || !abonnementId || enCours === abonnementId)
       ) {
-        await repo.majAbonnement({ userId, statut: "active", planId });
+        await repo.majAbonnement({ userId, statut: "active", planId, periode });
+        await signalerReprise(repo, entreprise);
       }
 
       /*
-       * Une facture par encaissement, donc une par mois. Elle partait à la
+       * Une facture par encaissement, donc une par mois ou par an. Elle partait à la
        * souscription : le client en essai recevait une facture « payée » sans
        * avoir rien payé, et plus aucune ensuite.
        *
@@ -185,6 +203,7 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
         email: utilisateur.email,
         raisonSocialeClient: entreprise?.companyName ?? null,
         planId: planId ?? (entreprise?.planId as PlanId | undefined) ?? null,
+        periode,
         montantCentimes: facture.amount_paid,
         stripeSessionId: facture.id ?? null,
       });
@@ -193,7 +212,8 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
     }
 
     case "invoice.payment_failed": {
-      const { userId, abonnementId } = lireAbonnement(evenement.data.object as Stripe.Invoice);
+      const facture = evenement.data.object as Stripe.Invoice;
+      const { userId, abonnementId } = lireAbonnement(facture);
       // Seul un abonné peut être en retard. Une carte refusée AU MOMENT de
       // souscrire ne doit ni couper un essai en cours, ni rouvrir un compte résilié.
       const statut = userId
@@ -205,6 +225,10 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
         (await estLeSien(repo, userId, abonnementId))
       ) {
         await repo.majAbonnement({ userId, statut: "past_due" });
+        // Au premier refus seulement : Stripe réessaie plusieurs fois.
+        if (statut === "active") {
+          await prevenirPaiementRefuse(repo, userId, facture.hosted_invoice_url ?? null);
+        }
       }
       break;
     }
@@ -216,7 +240,15 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
       const abonnement = evenement.data.object as Stripe.Subscription;
       const userId = abonnement.metadata?.userId ?? null;
       if (userId && (await estLeSien(repo, userId, abonnement.id))) {
+        const avant = await repo.findCompanyForUser(userId);
         await repo.majAbonnement({ userId, statut: "canceled" });
+        if (avant && avant.subscriptionStatus !== "canceled") {
+          await signalerArret(
+            repo,
+            avant,
+            avant.subscriptionStatus === "past_due" ? "impaye" : "resilie",
+          );
+        }
       }
       break;
     }
@@ -271,6 +303,7 @@ async function signalerDoublePrelevement(abonnementId: string, client: string): 
 function lireAbonnement(facture: Stripe.Invoice): {
   userId: string | null;
   planId: PlanId | null;
+  periode: Periode;
   abonnementId: string | null;
 } {
   const ancienne = facture as unknown as {
@@ -282,6 +315,7 @@ function lireAbonnement(facture: Stripe.Invoice): {
   return {
     userId: meta?.userId ?? null,
     planId: PLANS.find((p) => p.id === meta?.planId)?.id ?? null,
+    periode: lirePeriode(meta?.periode),
     abonnementId: identifiant(details?.subscription ?? ancienne.subscription),
   };
 }

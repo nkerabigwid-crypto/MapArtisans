@@ -41,7 +41,8 @@ export interface WelcomeEmailData {
   abonnement?: {
     palier: string;
     montantCentimes: number;
-    /** Fin des jours gratuits. `null` : le premier mois est payé à la souscription. */
+    periode?: "mois" | "an";
+    /** Fin des jours gratuits. `null` : le premier paiement a lieu à la souscription. */
     premierPrelevement?: Date | null;
   } | null;
 }
@@ -72,7 +73,7 @@ export function composeWelcomeEmail(data: WelcomeEmailData): WelcomeEmail {
    * `toFixed(2)` plutot qu'un formateur de locale : le rendu doit etre
    * identique quel que soit le fuseau du serveur qui envoie le message.
    */
-  const prix = abo ? `${(abo.montantCentimes / 100).toFixed(2)} CHF / mois` : null;
+  const prix = abo ? `${(abo.montantCentimes / 100).toFixed(2)} CHF / ${abo.periode ?? "mois"}` : null;
 
   const premier = abo?.premierPrelevement?.toLocaleDateString("fr-CH", {
     timeZone: "Europe/Zurich",

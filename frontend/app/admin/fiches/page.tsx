@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import FichesAdmin from "@/components/FichesAdmin";
 import { PLANS } from "@/lib/data";
+import { accesAutorise } from "@/lib/server/essai";
 import { etapePreparation } from "@/lib/server/fiche/preparation";
 import { getRepo } from "@/lib/server/repo";
 import { sessionCookie, verifySession } from "@/lib/server/session";
@@ -34,6 +35,7 @@ export default async function Page() {
           nom: p.companyName,
           palier: PLANS.find((x) => x.id === p.planId)?.name ?? p.planId,
           etape: etapePreparation(p),
+          arretee: !accesAutorise(p).ok,
           infos: p.infos,
           depuis: (p.preteLe ?? p.infosLe ?? p.demandeeLe).toISOString(),
         }))}

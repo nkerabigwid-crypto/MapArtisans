@@ -252,7 +252,7 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
         <BandeauEssai jours={donnees.joursEssai!} onVoirFormules={() => setView("settings")} />
       )}
 
-      {isPastDue && (
+      {isPastDue && !isBlocked && (
         <SubscriptionBanner company={company} />
       )}
 
@@ -262,7 +262,7 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
       {isBlocked ? (
         <main>
           {donnees.messageAcces ? (
-            <AccesFerme message={donnees.messageAcces} />
+            <AccesFerme message={donnees.messageAcces} impaye={isPastDue} />
           ) : (
             <SubscriptionBlocked company={company} onReactivate={() => setReactivated(true)} />
           )}

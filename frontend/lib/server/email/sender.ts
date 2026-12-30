@@ -122,6 +122,15 @@ export function createResendSender(config: { apiKey: string; from: string }): Em
 }
 
 /**
+ * L'adresse où NOUS sommes prévenus : l'expéditeur, une boîte que nous lisons.
+ * Pas FACTURATION_EMAIL, que le planificateur ne reçoit pas.
+ */
+export function notreAdresse(): string | null {
+  const from = process.env.EMAIL_FROM?.trim() ?? "";
+  return from.match(/<([^>]+)>/)?.[1] || from || null;
+}
+
+/**
  * Résout l'expéditeur depuis l'environnement.
  *
  * Retombe sur `notConfiguredSender` plutôt que de lever ici : le module doit

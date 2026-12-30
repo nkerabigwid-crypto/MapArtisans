@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { lirePeriode } from "@/lib/data";
 import OnboardingStepper from "@/components/onboarding/OnboardingStepper";
 import StepBusiness, { type BusinessDraft } from "@/components/onboarding/StepBusiness";
 import StepContact, { type ContactDraft } from "@/components/onboarding/StepContact";
@@ -87,7 +88,7 @@ function OnboardingForm() {
         }),
       });
       if (reponse.ok) {
-        if (sansEssai) router.push("/abonnement");
+        if (sansEssai) router.push(`/abonnement?periode=${lirePeriode(searchParams.get("periode"))}`);
         else setStep(2);
         return;
       }

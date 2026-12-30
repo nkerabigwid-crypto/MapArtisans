@@ -34,6 +34,15 @@ import type { PlanId } from "@/lib/data";
 export const DUREE_ESSAI_JOURS = 14;
 
 /**
+ * Déo, 30.12.2026 : « le non-paiement implique l'arrêt de nos services ».
+ *
+ * Sept jours entre le premier refus et l'arrêt, le temps de changer une carte
+ * expirée. Comptés une seule fois : les nouvelles tentatives de Stripe ne les
+ * repoussent pas.
+ */
+export const DELAI_IMPAYE_JOURS = 7;
+
+/**
  * Jours gratuits accordés au moment de souscrire.
  *
  * Déo, 30.12.2026 : l'essai reste seulement pour Basique. Essentiel et
@@ -63,6 +72,8 @@ export interface EtatAbonnement {
 
 export type MotifBlocage =
   | "essai-termine"
+  /** Un paiement refusé, et le délai pour le régler est passé. */
+  | "impaye"
   | "resilie"
   | "jamais-active"
   /** Inscrit, fiche pas encore rattachée : l'essai n'a pas commencé à courir. */
@@ -130,18 +141,20 @@ export function accesAutorise(
 
     case "past_due": {
       /*
-       * Client PAYANT dont le prélèvement a échoué : il continue de travailler
-       * jusqu'à la fin du délai de grâce. Le couper n'accélère pas le paiement
-       * et abîme la relation avec quelqu'un qui a déjà payé plusieurs mois.
+       * Client PAYANT dont le prélèvement a échoué : il garde le service
+       * jusqu'à l'échéance, puis tout s'arrête.
+       *
+       * Sans échéance, c'est fermé. L'inverse était écrit ici alors que rien ne
+       * posait jamais la date : un impayé gardait tout, pour toujours.
        */
       const grace = etat.gracePeriodEndsAt;
-      if (!grace || grace.getTime() > maintenant.getTime()) {
+      if (grace && grace.getTime() > maintenant.getTime()) {
         return { ok: true, travailler: true, joursRestants: null, bientotFini: false };
       }
       return {
         ok: false,
         travailler: false,
-        motif: "resilie",
+        motif: "impaye",
         joursRestants: null,
         bientotFini: false,
       };
@@ -212,6 +225,8 @@ export function messageBlocage(motif: MotifBlocage): string {
   switch (motif) {
     case "essai-termine":
       return "Votre essai gratuit est terminé. Choisissez une formule pour reprendre là où vous en étiez — vos avis et vos réglages sont conservés.";
+    case "impaye":
+      return "Votre paiement n'est pas passé : tous nos services sont arrêtés. Réglez-le par carte et tout reprend aussitôt. Rien n'est supprimé.";
     case "resilie":
       return "Votre abonnement est arrêté. Réactivez-le pour retrouver votre fiche et son historique.";
     case "jamais-active":

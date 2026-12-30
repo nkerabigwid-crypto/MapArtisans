@@ -49,7 +49,8 @@ export default async function Page() {
       <h1 className="admin-titre">Réponses aux avis</h1>
       <AvisAdmin
         fiches={fiches.sort((a, b) => Number(b.geree) - Number(a.geree) || a.nom.localeCompare(b.nom))}
-        avis={suivis.map((a) => ({
+        // Une réponse acceptée reste à publier à la main : pas pour un impayé.
+        avis={suivis.filter((a) => fiches.some((f) => f.id === a.googleProfileId)).map((a) => ({
           id: a.id,
           entreprise: noms.get(a.googleProfileId) ?? "?",
           auteur: a.reviewerName ?? "Client Google",

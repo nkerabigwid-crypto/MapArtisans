@@ -32,7 +32,9 @@ export interface Company {
    * inscrit, faute de libellé correspondant.
    */
   subscription_status: "incomplete" | "trialing" | "active" | "past_due" | "canceled";
+  /** Par mois, même à l'année : voir la migration 036. */
   plan_amount: number;
+  periode: Periode;
   /** Date du premier échec de prélèvement — alimente le bandeau `past_due`. */
   payment_failed_at: string | null;
   /** Fin du délai de grâce : au-delà, le service s'interrompt. */
@@ -68,8 +70,34 @@ export function libelleStatutAbonnement(statut: string): string {
   );
 }
 
-export function formatPlanLabel(company: Pick<Company, "plan_amount">) {
-  return `${company.plan_amount} CHF / mois`;
+export function formatPlanLabel(company: Pick<Company, "plan_amount" | "periode">) {
+  const centimes = Math.round(company.plan_amount * 100);
+  return company.periode === "an"
+    ? `${formatPrix(centimes * 12)} CHF / an`
+    : `${formatPrix(centimes)} CHF / mois`;
+}
+
+/** Au mois, ou une année payée d'avance. */
+export type Periode = "mois" | "an";
+
+/** Déo, 30.12.2026 : 10 % de réduction pour le paiement annuel. */
+export const REMISE_ANNUELLE = 10;
+
+export const lirePeriode = (v: unknown): Periode => (v === "an" ? "an" : "mois");
+
+/** En centimes : 44.10 n'est pas un nombre exact. */
+export function prixParMoisCentimes(plan: Pick<Plan, "amount">, periode: Periode): number {
+  return plan.amount * (periode === "an" ? 100 - REMISE_ANNUELLE : 100);
+}
+
+/** Ce que le client paie en une fois. */
+export function prixCentimes(plan: Pick<Plan, "amount">, periode: Periode): number {
+  return prixParMoisCentimes(plan, periode) * (periode === "an" ? 12 : 1);
+}
+
+/** « 49 », « 529.20 » : les centimes seulement quand il y en a. */
+export function formatPrix(centimes: number): string {
+  return centimes % 100 === 0 ? String(centimes / 100) : (centimes / 100).toFixed(2);
 }
 
 /**
@@ -433,6 +461,7 @@ export const company: Company = {
   plan_id: "basique",
   subscription_status: "active",
   plan_amount: 49,
+  periode: "mois",
   payment_failed_at: null,
   grace_period_ends_at: null,
   canceled_at: null,

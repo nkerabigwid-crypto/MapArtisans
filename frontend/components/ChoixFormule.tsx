@@ -4,7 +4,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { Accordion } from "@base-ui/react/accordion";
 import EspaceClient from "@/components/EspaceClient";
-import { PLANS, decouperFonctions, type PlanId } from "@/lib/data";
+import { ChoixPeriode, PrixFormule } from "@/components/PrixFormule";
+import {
+  PLANS,
+  decouperFonctions,
+  formatPrix,
+  prixCentimes,
+  type Periode,
+  type PlanId,
+} from "@/lib/data";
 
 /**
  * Questions posées au moment de payer.
@@ -19,7 +27,7 @@ const FAQ = [
   },
   {
     q: "Puis-je résilier quand je veux ?",
-    a: "Oui, depuis vos réglages, en un clic. L'abonnement reste actif jusqu'à la fin du mois déjà payé, sans frais de sortie.",
+    a: "Oui, depuis vos réglages, en un clic. L'abonnement reste actif jusqu'à la fin du mois ou de l'année déjà payés, sans frais de sortie.",
   },
   {
     q: "Que devient ma fiche si j'arrête ?",
@@ -27,12 +35,19 @@ const FAQ = [
   },
   {
     q: "Y a-t-il un engagement ?",
-    a: "Aucun. La facturation est mensuelle et s'arrête le mois où vous résiliez.",
+    a: "Au mois, aucun : la facturation s'arrête le mois où vous résiliez. À l'année, vous payez douze mois d'avance avec 10 % de réduction. L'année commencée n'est pas remboursée.",
+  },
+  {
+    q: "Et si un paiement ne passe pas ?",
+    a: "Vous recevez un e-mail et vous avez sept jours pour régler par carte. Ensuite, tous nos services s'arrêtent. Ils reprennent dès que le paiement est passé.",
   },
 ];
 
 interface ChoixFormuleProps {
   planActuel: PlanId;
+  periodeActuelle: Periode;
+  /** Choisie sur la page d'accueil avant l'inscription. */
+  periodeDepart: Periode;
   statut: "incomplete" | "trialing" | "active" | "past_due" | "canceled";
   /** `false` tant que Stripe n'est pas configuré. */
   paiementOuvert: boolean;
@@ -63,10 +78,13 @@ function estSouscrit(statut: ChoixFormuleProps["statut"]): boolean {
 
 export default function ChoixFormule({
   planActuel,
+  periodeActuelle,
+  periodeDepart,
   statut,
   paiementOuvert,
   joursOfferts,
 }: ChoixFormuleProps) {
+  const [periode, setPeriode] = useState<Periode>(periodeDepart);
   const [enCours, setEnCours] = useState<PlanId | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const souscrit = estSouscrit(statut);
@@ -82,7 +100,7 @@ export default function ChoixFormule({
     const sujet = encodeURIComponent(`Souscription formule ${plan.name}`);
     const corps = encodeURIComponent(
       `Bonjour,\n\nJe souhaite souscrire la formule ${plan.name} ` +
-        `(${plan.amount} CHF par mois).\n\nMerci de me faire parvenir la marche à suivre.\n`,
+        `(${formatPrix(prixCentimes(plan, periode))} CHF par ${periode}).\n\nMerci de me faire parvenir la marche à suivre.\n`,
     );
     return `mailto:contact@mapartisans.com?subject=${sujet}&body=${corps}`;
   }
@@ -94,7 +112,7 @@ export default function ChoixFormule({
       const reponse = await fetch("/api/paiement/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId }),
+        body: JSON.stringify({ planId, periode }),
       });
       const data = await reponse.json().catch(() => ({}));
       if (!reponse.ok || !data.url) {
@@ -117,8 +135,8 @@ export default function ChoixFormule({
       <main className="ob-main">
         <h1 className="ob-title">Votre abonnement</h1>
         <p className="ob-lede">
-          Trois formules, sans engagement. Tarifs en francs suisses, quel que soit
-          votre pays.
+          Trois formules, au mois ou à l&apos;année. Tarifs en francs suisses, quel que
+          soit votre pays.
         </p>
 
         {joursOfferts > 0 && (
@@ -130,8 +148,9 @@ export default function ChoixFormule({
 
         {souscrit && (
           <p className="ob-lede">
-            Vous changez de formule ? Le nouveau mois est payé aujourd&apos;hui, et le reste de
-            l&apos;ancien est déduit de votre prochain paiement.
+            Vous changez de formule ? La nouvelle est payée aujourd&apos;hui, et ce qui reste de
+            l&apos;ancienne est déduit. Si ce reste dépasse le nouveau prix, il est déduit de vos
+            prochains paiements.
           </p>
         )}
 
@@ -158,11 +177,14 @@ export default function ChoixFormule({
           </div>
         )}
 
+        <ChoixPeriode periode={periode} onChange={setPeriode} />
+
         <div className="plans">
           {PLANS.map((plan) => {
             // « Votre formule » suppose un paiement : pendant l'essai, aucune
             // formule n'est encore la sienne.
-            const actuelle = souscrit && plan.id === planActuel;
+            const memeFormule = souscrit && plan.id === planActuel;
+            const actuelle = memeFormule && periode === periodeActuelle;
             const { titre, restantes, aVenir } = decouperFonctions(plan.features);
             return (
               <div
@@ -175,17 +197,11 @@ export default function ChoixFormule({
                 )}
 
                 <h2 className="plan-name">{plan.name}</h2>
-                {/* Classes d'origine : `plan-cur` et `plan-per`. Les avoir
-                    renommées faisait perdre tout le style — le prix s'affichait
-                    « 49CHF/ mois », collé et sans hiérarchie. */}
                 <p className="plan-audience">{plan.audience}</p>
                 {/* Le prix passe SOUS la phrase d'audience, comme dans toute
                     grille tarifaire lisible : on sait d'abord à qui la
                     formule s'adresse, on regarde ensuite ce qu'elle coûte. */}
-                <div className="plan-price">
-                  {plan.amount} <span className="plan-cur">CHF</span>
-                  <span className="plan-per">par mois, sans engagement</span>
-                </div>
+                <PrixFormule plan={plan} periode={periode} className="plan-price" />
                 {plan.id === "basique" && joursOfferts > 0 && (
                   <p className="plan-essai">
                     {joursOfferts === 1 ? "Encore 1 jour gratuit" : `${joursOfferts} jours gratuits`}
@@ -220,7 +236,13 @@ export default function ChoixFormule({
                     onClick={() => void choisir(plan.id)}
                     disabled={enCours !== null}
                   >
-                    {enCours === plan.id ? "Redirection vers Stripe…" : "Souscrire"}
+                    {enCours === plan.id
+                      ? "Redirection vers Stripe…"
+                      : memeFormule
+                        ? periode === "an"
+                          ? "Passer à l'année"
+                          : "Passer au mois"
+                        : "Souscrire"}
                   </button>
                 ) : (
                   <a
