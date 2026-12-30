@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import EtatPreparation, { type Preparation } from "./EtatPreparation";
 import RechercheFiche from "./RechercheFiche";
 
 /**
@@ -10,14 +11,28 @@ import RechercheFiche from "./RechercheFiche";
  * demande d'accès : personne ne pouvait dépasser cet écran. Un nom et une ville
  * suffisent pour tout ce qui ne lit pas les avis et ne publie pas.
  */
-export default function AucuneFiche({ companyName }: { companyName: string }) {
+export default function AucuneFiche({
+  companyName,
+  preparation,
+}: {
+  companyName: string;
+  preparation: Preparation;
+}) {
   const router = useRouter();
   return (
     <div className="vide">
       <h1 className="vide-titre">Bienvenue, {companyName}</h1>
+      {/* Il a payé et n'a pas de fiche : c'est la première chose à lui montrer. */}
+      {preparation && (
+        <div className="card fiche-etat">
+          <EtatPreparation preparation={preparation} />
+        </div>
+      )}
       <p className="vide-texte">
-        Une seule étape : retrouver votre fiche Google. Aucun mot de passe Google n&apos;est
-        demandé.
+        {preparation && preparation.etape !== "prete"
+          ? "Vous avez déjà une fiche Google ? Retrouvez-la ici."
+          : "Une seule étape : retrouver votre fiche Google."}{" "}
+        Aucun mot de passe Google n&apos;est demandé.
       </p>
       <RechercheFiche nomInitial={companyName} onRattachee={() => router.refresh()} />
       <ol className="vide-liste vide-suite">
@@ -27,7 +42,7 @@ export default function AucuneFiche({ companyName }: { companyName: string }) {
       </ol>
       <p className="vide-note">
         Vos 14 jours d&apos;essai commencent quand votre fiche est retrouvée. Pas encore de fiche
-        Google ? Nous la créons dès le premier mois payé. Écrivez-nous à{" "}
+        Google ? Nous la créons dès le premier mois payé : un e-mail vous guide. Une question :{" "}
         <a href="mailto:contact@mapartisans.com">contact@mapartisans.com</a>.
       </p>
     </div>

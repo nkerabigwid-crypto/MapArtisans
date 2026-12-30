@@ -157,9 +157,23 @@ model Company {
 
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   googleProfiles GoogleProfile[]
+  preparation    PreparationFiche?
 
   @@index([userId])
   @@map("companies")
+}
+
+/// Fiche Google à créer ou mettre à jour, une fois, dès le premier mois encaissé.
+model PreparationFiche {
+  companyId  String    @id @map("company_id") @db.Uuid
+  demandeeLe DateTime  @default(now()) @map("demandee_le") @db.Timestamptz(6)
+  infos      Json?
+  infosLe    DateTime? @map("infos_le") @db.Timestamptz(6)
+  preteLe    DateTime? @map("prete_le") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("preparations_fiche")
 }
 
 // ---------------------------------------------------------------------------

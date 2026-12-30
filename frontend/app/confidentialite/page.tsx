@@ -49,7 +49,9 @@ export default function ConfidentialitePage() {
         <strong>Les données de votre fiche Google</strong> : avis reçus, réponses publiées,
         positions relevées. Le nom, l&apos;adresse et les positions viennent des données
         publiques de Google Maps ; les avis, de votre fiche, que vous nous avez confiée ou depuis
-        laquelle vous les copiez. Ils servent à votre tableau de bord et à préparer vos réponses.
+        laquelle vous les copiez. Ils servent à votre tableau de bord et à préparer vos réponses. Ce
+        que vous nous donnez pour préparer la fiche (adresse, horaires, téléphone, services) sert
+        à la remplir sur Google.
       </p>
       <p>
         <strong>Les données de vos clients</strong> : nom et téléphone de ceux à qui vous

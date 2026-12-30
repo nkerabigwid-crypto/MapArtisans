@@ -1,5 +1,8 @@
 // PAS de `import "server-only"` : même raison que les autres modules de
 // lib/server/ — voir la note détaillée dans ai/openai.ts.
+import type { EtapePreparation } from "@/lib/ficheInfos";
+import { jetonFiche } from "@/lib/server/avis/jeton";
+import { etapePreparation } from "@/lib/server/fiche/preparation";
 import { etapeAvis, type EtapeAvis } from "@/lib/server/reviewPolicy";
 import { getRepo } from "@/lib/server/repo";
 import { resolveTradeOrDefault } from "@/lib/trades";
@@ -81,6 +84,8 @@ export interface DonneesTableauDeBord {
   avisGeres: boolean;
   /** Adresse Google à ajouter comme gestionnaire. `null` tant qu'elle n'est pas fixée. */
   emailGestion: string | null;
+  /** La fiche que nous préparons. `null` tant qu'aucun mois n'est payé. */
+  preparation: { etape: EtapePreparation; lien: string } | null;
   assistant: EtatAssistant;
   /** `true` tant qu'aucune fiche Google n'est rattachée. */
   sansFiche: boolean;
@@ -179,6 +184,11 @@ export async function chargerTableauDeBord(
   const inclus = assistantInclus(entreprise.planId);
   // Montrée aux seuls clients connectés, jamais sur le site public.
   const emailGestion = process.env.GOOGLE_GESTION_EMAIL?.trim() || null;
+  const prep = await repo.getPreparationFiche(entreprise.id);
+  const preparation = prep && {
+    etape: etapePreparation(prep),
+    lien: `/fiche/${jetonFiche(entreprise.id)}`,
+  };
   const fiches = await repo.listProfilesForUser(userId);
   const fiche = fiches[0] ?? null;
 
@@ -197,6 +207,7 @@ export async function chargerTableauDeBord(
       avisAutomatique: true,
       avisGeres: false,
       emailGestion,
+      preparation,
       assistant: { inclus, actif: false, questionsOuvertes: 0 },
       sansFiche: true,
       joursEssai: verdict.joursRestants,
@@ -288,6 +299,7 @@ export async function chargerTableauDeBord(
     avisAutomatique: fiche.avisAutomatique,
     avisGeres: Boolean(fiche.gestionnaireDepuis),
     emailGestion,
+    preparation,
     assistant: {
       inclus,
       actif: inclus && Boolean(reglages?.isActive),

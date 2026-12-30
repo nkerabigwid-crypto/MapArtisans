@@ -18,6 +18,7 @@ import type {
   ReviewRecord,
   UserRecord,
   WeeklyStatsRecord,
+  PreparationFiche,
 } from "./repo";
 import { PREFIXE_AVIS_SAISI, normalizeEmail } from "./repo";
 import { genererWidgetKey } from "./assistant/access";
@@ -222,6 +223,22 @@ function versEntreprise(r: any): CompanyRecord {
     trialEndsAt: r.trial_ends_at ?? null,
     trialStartedAt: r.trial_started_at ?? null,
   } as CompanyRecord;
+}
+
+const PREPARATION = `SELECT p.*, c.user_id, c.company_name, c.plan_id
+  FROM preparations_fiche p JOIN companies c ON c.id = p.company_id`;
+
+function versPreparation(r: any): PreparationFiche {
+  return {
+    companyId: r.company_id,
+    userId: r.user_id,
+    companyName: r.company_name,
+    planId: r.plan_id ?? "basique",
+    demandeeLe: r.demandee_le,
+    infos: r.infos ?? null,
+    infosLe: r.infos_le ?? null,
+    preteLe: r.prete_le ?? null,
+  };
 }
 
 function versAvis(r: any): ReviewRecord {
@@ -480,6 +497,42 @@ export const pgRepo: Repo = {
         WHERE id = $1`,
       [profileId, actif],
     );
+  },
+
+  async ouvrirPreparationFiche(companyId) {
+    const r = await q(
+      `INSERT INTO preparations_fiche (company_id) VALUES ($1)
+       ON CONFLICT (company_id) DO NOTHING RETURNING company_id`,
+      [companyId],
+    );
+    return r.length > 0;
+  },
+
+  async getPreparationFiche(companyId) {
+    const r = await q(`${PREPARATION} WHERE p.company_id = $1`, [companyId]);
+    return r[0] ? versPreparation(r[0]) : null;
+  },
+
+  async listerPreparationsFiche() {
+    return (await q(`${PREPARATION} ORDER BY p.demandee_le`)).map(versPreparation);
+  },
+
+  async noterInfosFiche(companyId, infos) {
+    const r = await q(
+      `UPDATE preparations_fiche SET infos = $2, infos_le = now()
+        WHERE company_id = $1 AND prete_le IS NULL RETURNING company_id`,
+      [companyId, JSON.stringify(infos)],
+    );
+    return r.length > 0;
+  },
+
+  async marquerFichePrete(companyId) {
+    const r = await q(
+      `UPDATE preparations_fiche SET prete_le = now()
+        WHERE company_id = $1 AND prete_le IS NULL RETURNING company_id`,
+      [companyId],
+    );
+    return r.length > 0;
   },
 
   async listPendingReviews(profileId) {

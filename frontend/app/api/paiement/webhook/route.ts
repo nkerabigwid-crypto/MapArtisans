@@ -4,6 +4,7 @@ import { getRepo } from "@/lib/server/repo";
 import { verifierSignature } from "@/lib/server/paiement/stripe";
 import { envoyerBienvenue } from "@/lib/server/email/bienvenue";
 import { emettreFacture } from "@/lib/server/billing/emission";
+import { lancerPreparation } from "@/lib/server/fiche/preparation";
 import { PLANS, type PlanId } from "@/lib/data";
 
 export const runtime = "nodejs";
@@ -142,6 +143,31 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
       break;
     }
 
+    case "invoice.paid": {
+      /*
+       * L'ARGENT EST ENCAISSÉ, et c'est ici seulement qu'on le sait.
+       *
+       * `checkout.session.completed` arrive dès le choix de la formule, au début
+       * des jours gratuits : rien n'est encore payé. Stripe envoie aussi une
+       * facture « payée » de 0 CHF ce jour-là, d'où le contrôle du montant.
+       */
+      const facture = evenement.data.object as Stripe.Invoice;
+      if (facture.amount_paid <= 0) break;
+      const userId = retrouverUtilisateur(facture);
+      if (!userId) {
+        console.error(`[stripe] facture ${facture.id} payée sans utilisateur connu.`);
+        break;
+      }
+      // Une carte refusée puis acceptée remet le compte en règle. Un abonnement
+      // résilié, lui, ne repart pas parce qu'une dernière facture est réglée.
+      const entreprise = await repo.findCompanyForUser(userId);
+      if (entreprise && entreprise.subscriptionStatus !== "canceled") {
+        await repo.majAbonnement({ userId, statut: "active" });
+      }
+      await lancerPreparation(repo, userId);
+      break;
+    }
+
     case "invoice.payment_failed": {
       const facture = evenement.data.object as Stripe.Invoice;
       const userId = retrouverUtilisateur(facture);
@@ -172,10 +198,17 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
  * Par les métadonnées de l'abonnement, posées à la création de la session.
  * L'e-mail de la facture ne conviendrait pas : le client peut en saisir un
  * autre chez Stripe, et on passerait un compte en impayé au mauvais nom.
+ *
+ * Stripe a déplacé ces métadonnées sous `parent` en 2025. La forme reçue dépend
+ * de la version réglée sur le webhook, pas de la nôtre : on lit les deux.
  */
 function retrouverUtilisateur(facture: Stripe.Invoice): string | null {
-  const metadonnees = (
-    facture as unknown as { subscription_details?: { metadata?: Record<string, string> } }
-  ).subscription_details?.metadata;
-  return metadonnees?.userId ?? null;
+  const ancienne = facture as unknown as {
+    subscription_details?: { metadata?: Record<string, string> | null } | null;
+  };
+  return (
+    facture.parent?.subscription_details?.metadata?.userId ??
+    ancienne.subscription_details?.metadata?.userId ??
+    null
+  );
 }

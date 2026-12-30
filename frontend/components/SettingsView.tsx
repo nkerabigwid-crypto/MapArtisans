@@ -1,5 +1,6 @@
 "use client";
 
+import EtatPreparation, { type Preparation } from "@/components/EtatPreparation";
 import { useState } from "react";
 import Link from "next/link";
 import type { Company, GoogleProfile, CompetitorFlag, EtatAssistant } from "@/lib/data";
@@ -14,6 +15,8 @@ interface SettingsViewProps {
   /** Google a-t-il ouvert son API à MapArtisans ? */
   googleDisponible: boolean;
   assistant: EtatAssistant;
+  /** La fiche que nous préparons. `null` tant qu'aucun mois n'est payé. */
+  preparation: Preparation;
   onOuvrirAssistant: () => void;
   flags: CompetitorFlag[];
 }
@@ -25,6 +28,7 @@ export default function SettingsView({
   avisAutomatique,
   googleDisponible,
   assistant,
+  preparation,
   onOuvrirAssistant,
   flags,
 }: SettingsViewProps) {
@@ -128,25 +132,11 @@ export default function SettingsView({
         </div>
       </div>
 
-      {company.plan_id !== "professionnel" && (
+      {(preparation || company.plan_id !== "professionnel") && (
         <>
           <div className="section-label">Votre fiche, préparée par nous</div>
           <div className="card">
-            <div className="settings-row">
-              <div>
-                <div className="row-title">Création ou mise à jour</div>
-                <div className="row-sub">
-                  Une fois, dès le premier mois payé. Vous restez propriétaire. Ne nous donnez
-                  jamais un mot de passe : vous nous ajoutez comme gestionnaire.
-                </div>
-              </div>
-              <a
-                className="btn secondary"
-                href={`mailto:contact@mapartisans.com?subject=${encodeURIComponent("Créer ou mettre à jour ma fiche Google")}`}
-              >
-                Demander
-              </a>
-            </div>
+            <EtatPreparation preparation={preparation} />
           </div>
         </>
       )}

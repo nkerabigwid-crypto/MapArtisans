@@ -272,7 +272,10 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
       {view === "home" && (
         <main>
           {!donnees.profileId || !googleProfile ? (
-            <AucuneFiche companyName={activeCompany.company_name} />
+            <AucuneFiche
+              companyName={activeCompany.company_name}
+              preparation={donnees.preparation}
+            />
           ) : (
             <ViewGate skeleton={<HomeSkeleton />} what="votre visibilité">
               <HomeView
@@ -358,6 +361,7 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
               avisAutomatique={donnees.avisAutomatique}
               googleDisponible={donnees.googleDisponible}
               assistant={donnees.assistant}
+              preparation={donnees.preparation}
               onOuvrirAssistant={() => setView("assistant")}
               flags={competitorFlags}
             />

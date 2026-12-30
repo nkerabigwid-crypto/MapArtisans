@@ -7,6 +7,7 @@
 // autrement : rien sous lib/server/ n'est importé par un composant "use
 // client" (vérifié), et chaque route Next qui l'utilise déclare elle-même
 // `export const runtime = "nodejs"`.
+import type { InfosFiche } from "@/lib/ficheInfos";
 import type { MagicLinkRecord } from "./magicLink";
 import { genererWidgetKey } from "./assistant/access";
 import { hashPassword } from "./password";
@@ -272,6 +273,18 @@ export interface FactureRecord {
   payeeLe: Date | null;
 }
 
+/** Une fiche Google à préparer, lancée par le premier mois encaissé. */
+export interface PreparationFiche {
+  companyId: string;
+  userId: string;
+  companyName: string;
+  planId: string;
+  demandeeLe: Date;
+  infos: InfosFiche | null;
+  infosLe: Date | null;
+  preteLe: Date | null;
+}
+
 export interface CompanyRecord {
   id: string;
   userId: string;
@@ -532,6 +545,17 @@ export interface Repo {
   /** Avis en attente du client, ou acceptés et à publier. Tous clients confondus. */
   listerAvisSuivis(limite?: number): Promise<ReviewRecord[]>;
   majGestionnaire(profileId: string, actif: boolean): Promise<void>;
+
+  // --- Fiche Google préparée par nous, une fois, dès le premier mois payé.
+  /** `true` la première fois seulement : c'est ce qui évite un second e-mail. */
+  ouvrirPreparationFiche(companyId: string): Promise<boolean>;
+  getPreparationFiche(companyId: string): Promise<PreparationFiche | null>;
+  /** La plus ancienne en premier : c'est le client qui attend depuis longtemps. */
+  listerPreparationsFiche(): Promise<PreparationFiche[]>;
+  /** `false` si la fiche est déjà en ligne, ou jamais ouverte. */
+  noterInfosFiche(companyId: string, infos: InfosFiche): Promise<boolean>;
+  /** `true` la première fois seulement. */
+  marquerFichePrete(companyId: string): Promise<boolean>;
   // --- Liens magiques (connexion sans mot de passe).
   saveMagicLink(record: MagicLinkRecord): Promise<void>;
   /**
@@ -977,6 +1001,10 @@ const motsClesSuivis = new Map<string, { profileId: string; motCle: string; dern
 const releves: { profileId: string; motCle: string; points: unknown; le: Date }[] = [];
 const rappelsEssai = new Set<string>();
 const agencies = new Map<string, AgencyBrandingRecord & { userId: string }>();
+const preparations = new Map<
+  string,
+  Pick<PreparationFiche, "demandeeLe" | "infos" | "infosLe" | "preteLe">
+>();
 let seeded = false;
 
 /** Normalise une adresse : la casse ne doit pas créer deux comptes distincts. */
@@ -1235,7 +1263,7 @@ export const memoryRepo: Repo = {
   async createCompany(input) {
     await seed();
     const c: CompanyRecord = {
-      id: `c-${crypto.randomUUID()}`,
+      id: crypto.randomUUID(),
       userId: input.userId,
       companyName: input.companyName,
       tradeType: input.tradeType,
@@ -1385,6 +1413,40 @@ export const memoryRepo: Repo = {
   async majGestionnaire(profileId, actif) {
     const p = profiles.get(profileId);
     if (p) p.gestionnaireDepuis = actif ? new Date() : null;
+  },
+
+  async ouvrirPreparationFiche(companyId) {
+    if (preparations.has(companyId)) return false;
+    preparations.set(companyId, { demandeeLe: new Date(), infos: null, infosLe: null, preteLe: null });
+    return true;
+  },
+
+  async getPreparationFiche(companyId) {
+    const p = preparations.get(companyId);
+    const c = companies.get(companyId);
+    if (!p || !c) return null;
+    return { companyId, userId: c.userId, companyName: c.companyName, planId: c.planId, ...p };
+  },
+
+  async listerPreparationsFiche() {
+    const toutes = await Promise.all([...preparations.keys()].map((id) => this.getPreparationFiche(id)));
+    return toutes
+      .filter((p) => p !== null)
+      .sort((a, b) => a.demandeeLe.getTime() - b.demandeeLe.getTime());
+  },
+
+  async noterInfosFiche(companyId, infos) {
+    const p = preparations.get(companyId);
+    if (!p || p.preteLe) return false;
+    Object.assign(p, { infos, infosLe: new Date() });
+    return true;
+  },
+
+  async marquerFichePrete(companyId) {
+    const p = preparations.get(companyId);
+    if (!p || p.preteLe) return false;
+    p.preteLe = new Date();
+    return true;
   },
 
   async listPendingReviews(profileId) {
@@ -2256,6 +2318,7 @@ export function __resetRepo() {
    * stockage sans l'ajouter ici recrée ce piège.
    */
   users.clear();
+  preparations.clear();
   companies.clear();
   profiles.clear();
   reviews.clear();

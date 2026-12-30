@@ -1,23 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { repoAdmin } from "@/lib/server/acces/admin";
 import { demanderAccord, lireAvisSaisi, preparerReponse } from "@/lib/server/avis/reponse";
-import { getRepo, type Repo } from "@/lib/server/repo";
-import { sessionCookie, verifySession } from "@/lib/server/session";
 
 export const runtime = "nodejs";
 
 const refus = (error: string, status: number) => NextResponse.json({ error }, { status });
 
-/** 404 et non 403, comme la console : pour les autres, cette route n'existe pas. */
-async function admin(request: NextRequest): Promise<Repo | null> {
-  const session = await verifySession(request.cookies.get(sessionCookie.name)?.value);
-  if (!session) return null;
-  const repo = getRepo();
-  return (await repo.findUserById(session.uid))?.role === "admin" ? repo : null;
-}
-
 /** Nous avons lu un avis sur Google : écrire la réponse et demander son OK au client. */
 export async function POST(request: NextRequest) {
-  const repo = await admin(request);
+  const repo = await repoAdmin(request);
   if (!repo) return refus("Introuvable.", 404);
   const corps = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const saisi = lireAvisSaisi(corps);
@@ -47,7 +38,7 @@ export async function POST(request: NextRequest) {
 
 /** « C'est en ligne », relance du client, ou gestion confiée / reprise. */
 export async function PATCH(request: NextRequest) {
-  const repo = await admin(request);
+  const repo = await repoAdmin(request);
   if (!repo) return refus("Introuvable.", 404);
   const corps = (await request.json().catch(() => null)) as Record<string, unknown> | null;
 

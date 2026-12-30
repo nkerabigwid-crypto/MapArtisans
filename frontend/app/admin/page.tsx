@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { verifySession, sessionCookie } from "@/lib/server/session";
@@ -100,7 +101,11 @@ export default async function Page() {
   const utilisateur = await repo.findUserById(session.uid);
   if (!utilisateur || utilisateur.role !== "admin") notFound();
 
-  const s = await repo.statistiquesAdmin();
+  const [s, preparations] = await Promise.all([
+    repo.statistiquesAdmin(),
+    repo.listerPreparationsFiche(),
+  ]);
+  const aPreparer = preparations.filter((p) => !p.preteLe).length;
   const francs = (centimes: number) =>
     `${(centimes / 100).toLocaleString("fr-CH", { minimumFractionDigits: 2 })} CHF`;
   const nomPalier = (id: string) => PLANS.find((p) => p.id === id)?.name ?? id;
@@ -113,6 +118,14 @@ export default async function Page() {
       <h1 className="admin-titre">Administration</h1>
       <p className="admin-sous-titre">
         Lecture seule. Aucune donnée personnelle n&apos;est affichée ici.
+      </p>
+      <p className="as-boutons">
+        <Link className="btn secondary" href="/admin/fiches">
+          Fiches à préparer ({aPreparer})
+        </Link>
+        <Link className="btn secondary" href="/admin/avis">
+          Réponses aux avis
+        </Link>
       </p>
 
       {/* LES QUATRE CHIFFRES DU MATIN.
