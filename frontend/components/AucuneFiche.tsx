@@ -14,9 +14,12 @@ import RechercheFiche from "./RechercheFiche";
 export default function AucuneFiche({
   companyName,
   preparation,
+  enEssai,
 }: {
   companyName: string;
   preparation: Preparation;
+  /** Un abonné n'a pas d'essai à attendre : il paie déjà, ou sa date est fixée. */
+  enEssai: boolean;
 }) {
   const router = useRouter();
   return (
@@ -41,8 +44,8 @@ export default function AucuneFiche({
         <li>Votre QR code d&apos;avis est prêt à imprimer.</li>
       </ol>
       <p className="vide-note">
-        Vos 14 jours d&apos;essai commencent quand votre fiche est retrouvée. Pas encore de fiche
-        Google ? Nous la créons dès le premier mois payé : un e-mail vous guide. Une question :{" "}
+        {enEssai && "Vos 14 jours d'essai commencent quand votre fiche est retrouvée. "}
+        Pas encore de fiche Google ? Nous la créons dès le premier mois payé : un e-mail vous guide. Une question :{" "}
         <a href="mailto:contact@mapartisans.com">contact@mapartisans.com</a>.
       </p>
     </div>

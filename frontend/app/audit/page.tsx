@@ -362,7 +362,7 @@ export default async function AuditPage({
       </section>
 
       <section className="audit-cta">
-        <h2 className="audit-h2">Essayez pendant 14 jours</h2>
+        <h2 className="audit-h2">Essayez Basique pendant 14 jours</h2>
         <p>
           Le compte se crée en deux minutes, sans carte bancaire. Votre fiche se retrouve par son
           nom et sa ville.

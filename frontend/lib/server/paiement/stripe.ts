@@ -2,7 +2,6 @@
 // lib/server/ — voir la note détaillée dans ai/openai.ts.
 import Stripe from "stripe";
 import { PLANS, type PlanId } from "@/lib/data";
-import { DUREE_ESSAI_JOURS } from "@/lib/server/essai";
 
 /**
  * Passerelle Stripe.
@@ -14,9 +13,10 @@ import { DUREE_ESSAI_JOURS } from "@/lib/server/essai";
  *    vérité : le jour où l'un des deux change, la page de tarifs et le
  *    prélèvement divergent — et le client a raison contre nous.
  *
- * 2. **L'essai ne demande pas de carte.** La page d'accueil promet « aucune
- *    carte bancaire requise ». Stripe le permet, mais il faut le demander
- *    explicitement ; par défaut, Checkout exige un moyen de paiement.
+ * 2. **Souscrire demande la carte ; essayer, non.** L'essai sans carte vit dans
+ *    l'application, avant tout passage chez Stripe. La carte n'était demandée
+ *    nulle part : à la fin des jours gratuits, chaque prélèvement échouait et
+ *    aucun client n'aurait jamais payé.
  *
  * 3. **Le webhook est idempotent.** Stripe rejoue un événement jusqu'à trois
  *    jours s'il ne reçoit pas de 200 — un réseau qui tremble suffit. Traiter
@@ -90,9 +90,17 @@ export interface DemandeCheckout {
   planId: PlanId;
   userId: string;
   email: string;
+  /** Jours gratuits avant le premier prélèvement : voir `joursOfferts`. */
+  joursEssai: number;
   /** Identifiant client Stripe existant, s'il y en a un. */
   stripeCustomerId?: string | null;
   baseUrl: string;
+}
+
+/** Le client Stripe enregistré n'existe pas avec la clé en service (essai puis réel). */
+function clientInconnu(erreur: unknown): boolean {
+  const e = erreur as { code?: string; param?: string } | null;
+  return e?.code === "resource_missing" && e.param === "customer";
 }
 
 /**
@@ -108,54 +116,91 @@ export async function creerSessionCheckout(
   const plan = PLANS.find((p) => p.id === demande.planId);
   if (!plan) throw new Error(`Formule inconnue : ${demande.planId}`);
 
-  const stripe = getStripe();
-  const session = await stripe.checkout.sessions.create({
-    mode: "subscription",
-    // Notre identifiant, transporté jusqu'au webhook.
-    client_reference_id: demande.userId,
-    customer: demande.stripeCustomerId ?? undefined,
-    customer_email: demande.stripeCustomerId ? undefined : demande.email,
-    line_items: [
-      {
-        quantity: 1,
-        price_data: {
-          currency: "chf",
-          // Centimes : Stripe ne travaille qu'en entiers, et un montant
-          // flottant introduirait des écarts d'arrondi sur la facturation.
-          unit_amount: plan.amount * 100,
-          recurring: { interval: "month" },
-          product_data: {
-            name: `MapArtisans — ${plan.name}`,
-            description: plan.audience,
+  const ouvrir = (customer: string | null) =>
+    getStripe().checkout.sessions.create({
+      mode: "subscription",
+      // Notre identifiant, transporté jusqu'au webhook.
+      client_reference_id: demande.userId,
+      // Le même client Stripe d'une formule à l'autre : c'est sur lui que se
+      // reporte le reste du mois déjà payé.
+      ...(customer ? { customer } : { customer_email: demande.email }),
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "chf",
+            // Centimes : Stripe ne travaille qu'en entiers, et un montant
+            // flottant introduirait des écarts d'arrondi sur la facturation.
+            unit_amount: plan.amount * 100,
+            recurring: { interval: "month" },
+            product_data: {
+              name: `MapArtisans — ${plan.name}`,
+              description: plan.audience,
+            },
           },
         },
+      ],
+      subscription_data: {
+        // Stripe refuse zéro : sans essai, le champ est absent et le premier
+        // mois est payé tout de suite.
+        ...(demande.joursEssai > 0 && { trial_period_days: demande.joursEssai }),
+        metadata: { planId: plan.id, userId: demande.userId },
       },
-    ],
-    subscription_data: {
-      /*
-       * LA MÊME DURÉE QUE LA NÔTRE, TOUJOURS.
-       *
-       * Cette valeur était figée à 7 alors que DUREE_ESSAI_JOURS était passée
-       * à 14 : l'artisan aurait vu quatorze jours dans le produit et sept chez
-       * Stripe, avec un prélèvement une semaine trop tôt. L'écart ne se serait
-       * découvert qu'à la première réclamation.
-       *
-       * La constante partagée le rend impossible.
-       */
-      trial_period_days: DUREE_ESSAI_JOURS,
-      metadata: { planId: plan.id, userId: demande.userId },
-    },
-    // « Aucune carte bancaire requise » : la promesse de la page d'accueil.
-    // Sans cette ligne, Checkout exige un moyen de paiement dès l'essai.
-    payment_method_collection: "if_required",
-    metadata: { planId: plan.id, userId: demande.userId },
-    success_url: `${demande.baseUrl}/tableau-de-bord?abonnement=actif`,
-    cancel_url: `${demande.baseUrl}/#tarifs`,
-    locale: "fr",
+      // Avec ou sans jours gratuits : voir la décision 2 en tête de fichier.
+      payment_method_collection: "always",
+      metadata: {
+        planId: plan.id,
+        userId: demande.userId,
+        joursEssai: String(demande.joursEssai),
+      },
+      success_url: `${demande.baseUrl}/tableau-de-bord?abonnement=actif`,
+      cancel_url: `${demande.baseUrl}/abonnement`,
+      locale: "fr",
+    });
+
+  const connu = demande.stripeCustomerId ?? null;
+  const session = await ouvrir(connu).catch((erreur) => {
+    if (connu && clientInconnu(erreur)) return ouvrir(null);
+    throw erreur;
   });
 
   if (!session.url) throw new Error("Stripe n'a pas renvoyé d'URL de paiement.");
   return { url: session.url, sessionId: session.id };
+}
+
+/**
+ * Arrête l'ancien abonnement d'un client qui vient de changer de formule.
+ *
+ * Le nouveau mois est payé en entier ; le reste de l'ancien devient un avoir,
+ * que Stripe déduit du prélèvement suivant. Pas d'avoir si l'ancien était
+ * impayé : Stripe en ferait un quand même, sur un mois jamais encaissé.
+ *
+ * `false` s'il faut l'arrêter à la main : sans cela le client paierait deux
+ * formules.
+ */
+export async function arreterAbonnementRemplace(
+  abonnementId: string,
+  { avoir }: { avoir: boolean },
+): Promise<boolean> {
+  try {
+    await getStripe().subscriptions.cancel(abonnementId, { prorate: avoir, invoice_now: avoir });
+    return true;
+  } catch (erreur) {
+    // Déjà arrêté, ou créé avec une autre clé : rien ne sera prélevé.
+    if ((erreur as { code?: string }).code === "resource_missing") return true;
+    console.error(`[stripe] ancien abonnement ${abonnementId} non arrêté :`, erreur);
+    return false;
+  }
+}
+
+/** Page de Stripe où le client change sa carte, retrouve ses paiements et résilie. */
+export async function ouvrirEspaceClient(customer: string, baseUrl: string): Promise<string> {
+  const session = await getStripe().billingPortal.sessions.create({
+    customer,
+    return_url: `${baseUrl}/tableau-de-bord`,
+    locale: "fr",
+  });
+  return session.url;
 }
 
 /**

@@ -2,7 +2,9 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { verifySession, sessionCookie } from "@/lib/server/session";
 import { chargerTableauDeBord } from "@/lib/server/tableauDeBord";
+import { joursOfferts } from "@/lib/server/essai";
 import { stripeConfigure } from "@/lib/server/paiement/stripe";
+import { getRepo } from "@/lib/server/repo";
 import ChoixFormule from "@/components/ChoixFormule";
 
 /**
@@ -23,8 +25,11 @@ export default async function Page() {
   const donnees = await chargerTableauDeBord(session.uid);
   if (!donnees) redirect("/onboarding");
 
+  const entreprise = await getRepo().findCompanyForUser(session.uid);
+
   return (
     <ChoixFormule
+      joursOfferts={entreprise ? joursOfferts("basique", entreprise) : 0}
       planActuel={donnees.company.plan_id}
       statut={donnees.company.subscription_status}
       paiementOuvert={stripeConfigure()}

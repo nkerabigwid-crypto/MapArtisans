@@ -15,6 +15,7 @@ import type { AgencyBrandingRecord } from "./branding";
 import { pgRepo } from "./pgRepo";
 import { accesAutorise } from "./essai";
 import { idSansAcces } from "./google/identifiant";
+import { PLANS } from "@/lib/data";
 
 /**
  * Accès aux données, derrière une interface.
@@ -301,6 +302,9 @@ export interface CompanyRecord {
   // maintenant : le tableau de bord affichait un abonnement de démonstration.
   country: string;
   planAmount: number;
+  stripeCustomerId: string | null;
+  /** Abonnement Stripe en cours. `null` avant la première souscription. */
+  stripeSubscriptionId: string | null;
   subscriptionStatus: "incomplete" | "trialing" | "active" | "past_due" | "canceled";
   paymentFailedAt: Date | null;
   gracePeriodEndsAt: Date | null;
@@ -587,6 +591,7 @@ export interface Repo {
     userId: string;
     statut: "active" | "past_due" | "canceled";
     stripeCustomerId?: string | null;
+    stripeSubscriptionId?: string | null;
     planId?: string | null;
   }): Promise<void>;
 
@@ -1051,6 +1056,8 @@ async function seed() {
     planId: "professionnel",
     country: "CH",
     planAmount: 149,
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
     subscriptionStatus: "active",
     paymentFailedAt: null,
     gracePeriodEndsAt: null,
@@ -1094,6 +1101,8 @@ async function seed() {
     planId: "professionnel",
     country: "CH",
     planAmount: 149,
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
     subscriptionStatus: "active",
     paymentFailedAt: null,
     gracePeriodEndsAt: null,
@@ -1145,6 +1154,8 @@ async function seed() {
     planId: "professionnel",
     country: "CH",
     planAmount: 149,
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
     subscriptionStatus: "active",
     paymentFailedAt: null,
     gracePeriodEndsAt: null,
@@ -1272,6 +1283,8 @@ export const memoryRepo: Repo = {
       // Un compte neuf naît en essai, au tarif du palier d'entrée. Le webhook
       // Stripe le fera passer en `active` au premier paiement encaissé.
       planAmount: 49,
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
       subscriptionStatus: "trialing",
       paymentFailedAt: null,
       gracePeriodEndsAt: null,
@@ -1521,7 +1534,10 @@ export const memoryRepo: Repo = {
     for (const c of companies.values()) {
       if (c.userId !== input.userId) continue;
       c.subscriptionStatus = input.statut;
-      if (input.planId) c.planId = input.planId;
+      if (input.stripeCustomerId) c.stripeCustomerId = input.stripeCustomerId;
+      if (input.stripeSubscriptionId) c.stripeSubscriptionId = input.stripeSubscriptionId;
+      const palier = PLANS.find((p) => p.id === input.planId);
+      if (palier) Object.assign(c, { planId: palier.id, planAmount: palier.amount });
       // Mêmes règles que la requête SQL : la date d'échec est effacée au retour
       // à l'état actif, et posée au passage en impayé.
       if (input.statut === "active") c.paymentFailedAt = null;

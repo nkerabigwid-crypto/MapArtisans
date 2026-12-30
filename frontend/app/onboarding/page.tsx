@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import OnboardingStepper from "@/components/onboarding/OnboardingStepper";
 import StepBusiness, { type BusinessDraft } from "@/components/onboarding/StepBusiness";
 import StepContact, { type ContactDraft } from "@/components/onboarding/StepContact";
@@ -38,11 +38,15 @@ export default function OnboardingPage() {
  * chose qu'un clignement.
  */
 function OnboardingForm() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   // Préremplissage depuis l'audit public : un artisan qui vient de voir sa
   // fiche à 0/9 ne devrait pas retaper son propre nom d'entreprise trois
   // clics plus tard.
   const entreprisePrefilled = searchParams.get("entreprise")?.trim() || "";
+
+  // Essentiel et Professionnel n'ont pas d'essai : l'inscription mène au paiement.
+  const sansEssai = ["essentiel", "professionnel"].includes(searchParams.get("formule") ?? "");
 
   const [step, setStep] = useState(0);
   const [done, setDone] = useState(false);
@@ -83,7 +87,8 @@ function OnboardingForm() {
         }),
       });
       if (reponse.ok) {
-        setStep(2);
+        if (sansEssai) router.push("/abonnement");
+        else setStep(2);
         return;
       }
       const donnees = await reponse.json().catch(() => ({}));

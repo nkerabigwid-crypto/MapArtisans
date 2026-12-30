@@ -59,6 +59,9 @@ export async function emettreFacture(
      */
     raisonSocialeClient?: string | null;
     planId: PlanId | null;
+    /** Somme réellement encaissée. Un changement de formule la réduit d'un avoir. */
+    montantCentimes?: number;
+    /** Identifiant Stripe du paiement : un message répété retrouve la même facture. */
     stripeSessionId: string | null;
   },
   deps: DepsEmission = {},
@@ -68,11 +71,12 @@ export async function emettreFacture(
       console.error("[facture] paiement sans planId, aucune facture émise");
       return null;
     }
-    const montantCentimes = montantCentimesPour(input.planId);
-    if (montantCentimes === null) {
+    const auCatalogue = montantCentimesPour(input.planId);
+    if (auCatalogue === null) {
       console.error(`[facture] plan inconnu « ${input.planId} », aucune facture émise`);
       return null;
     }
+    const montantCentimes = input.montantCentimes ?? auCatalogue;
 
     // Lève si l'identité légale n'est pas configurée — et c'est voulu : une
     // facture sans émetteur identifiable n'a aucune valeur, et le message

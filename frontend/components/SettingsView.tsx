@@ -1,5 +1,6 @@
 "use client";
 
+import EspaceClient from "@/components/EspaceClient";
 import EtatPreparation, { type Preparation } from "@/components/EtatPreparation";
 import { useState } from "react";
 import Link from "next/link";
@@ -175,9 +176,13 @@ export default function SettingsView({
             </div>
           </div>
           <Link href="/abonnement" className="btn secondary">
-            Gérer
+            Changer
           </Link>
         </div>
+        {(company.subscription_status === "active" ||
+          company.subscription_status === "past_due") && (
+          <EspaceClient>Ma carte, mes paiements, résilier</EspaceClient>
+        )}
       </div>
 
       {/* Rien ne détecte encore ces fiches : « 0 détectée » laisserait croire

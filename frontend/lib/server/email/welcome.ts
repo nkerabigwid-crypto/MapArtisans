@@ -38,7 +38,12 @@ export interface WelcomeEmailData {
    * retrouve nulle part la trace de ce qu'il vient de payer écrit au support,
    * ou demande une opposition à sa banque.
    */
-  abonnement?: { palier: string; montantCentimes: number } | null;
+  abonnement?: {
+    palier: string;
+    montantCentimes: number;
+    /** Fin des jours gratuits. `null` : le premier mois est payé à la souscription. */
+    premierPrelevement?: Date | null;
+  } | null;
 }
 
 export interface WelcomeEmail {
@@ -69,6 +74,17 @@ export function composeWelcomeEmail(data: WelcomeEmailData): WelcomeEmail {
    */
   const prix = abo ? `${(abo.montantCentimes / 100).toFixed(2)} CHF / mois` : null;
 
+  const premier = abo?.premierPrelevement?.toLocaleDateString("fr-CH", {
+    timeZone: "Europe/Zurich",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  // Un client en essai qui lirait « votre facture arrive » croirait avoir payé.
+  const suite = premier
+    ? `Rien n'est prélevé avant le ${premier}. Vous recevrez une facture à chaque paiement.`
+    : "Votre facture vous parvient dans un message séparé.";
+
   const subject = abo
     ? `${marque} — votre abonnement ${abo.palier} est actif`
     : `${marque} — votre accès est prêt`;
@@ -79,7 +95,7 @@ export function composeWelcomeEmail(data: WelcomeEmailData): WelcomeEmail {
     ...(abo
       ? [
           `Votre abonnement ${abo.palier} est actif — ${prix}.`,
-          "Votre facture vous parvient dans un message séparé.",
+          suite,
           "",
         ]
       : []),
@@ -108,7 +124,7 @@ export function composeWelcomeEmail(data: WelcomeEmailData): WelcomeEmail {
     ...(abo
       ? [
           `<p>Votre abonnement <strong>${esc(abo.palier)}</strong> est actif — ${esc(prix!)}.<br>`,
-          `<span style="font-size:13px;color:#4c5160">Votre facture vous parvient dans un message séparé.</span></p>`,
+          `<span style="font-size:13px;color:#4c5160">${esc(suite)}</span></p>`,
         ]
       : []),
     "<p>Votre compte est actif. Cliquez pour vous connecter, sans mot de passe à retenir :</p>",

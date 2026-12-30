@@ -1,9 +1,9 @@
+import EspaceClient from "@/components/EspaceClient";
 import type { Company } from "@/lib/data";
 import { formatDay } from "@/lib/data";
 
 interface SubscriptionBannerProps {
   company: Company;
-  onFixPayment: () => void;
 }
 
 /**
@@ -16,7 +16,7 @@ interface SubscriptionBannerProps {
  * Le message annonce une date d'interruption concrète plutôt qu'un vague
  * « veuillez régulariser » : c'est ce qui rend l'urgence lisible.
  */
-export default function SubscriptionBanner({ company, onFixPayment }: SubscriptionBannerProps) {
+export default function SubscriptionBanner({ company }: SubscriptionBannerProps) {
   const { grace_period_ends_at } = company;
 
   return (
@@ -35,9 +35,7 @@ export default function SubscriptionBanner({ company, onFixPayment }: Subscripti
           )}
         </p>
       </div>
-      <button className="btn sub-banner-btn" onClick={onFixPayment}>
-        Mettre à jour le paiement
-      </button>
+      <EspaceClient className="btn sub-banner-btn">Mettre à jour le paiement</EspaceClient>
     </div>
   );
 }

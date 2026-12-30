@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Accordion } from "@base-ui/react/accordion";
+import EspaceClient from "@/components/EspaceClient";
 import { PLANS, decouperFonctions, type PlanId } from "@/lib/data";
 
 /**
@@ -35,6 +36,8 @@ interface ChoixFormuleProps {
   statut: "incomplete" | "trialing" | "active" | "past_due" | "canceled";
   /** `false` tant que Stripe n'est pas configuré. */
   paiementOuvert: boolean;
+  /** Jours gratuits qui restent, pour Basique seulement. */
+  joursOfferts: number;
 }
 
 /**
@@ -62,6 +65,7 @@ export default function ChoixFormule({
   planActuel,
   statut,
   paiementOuvert,
+  joursOfferts,
 }: ChoixFormuleProps) {
   const [enCours, setEnCours] = useState<PlanId | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -117,11 +121,17 @@ export default function ChoixFormule({
           votre pays.
         </p>
 
-        {statut === "trialing" && (
+        {joursOfferts > 0 && (
           <p className="ob-lede">
-            Vous êtes en période d&apos;essai. Choisir une formule maintenant ne
-            l&apos;interrompt pas : le premier prélèvement a lieu à la fin de
-            l&apos;essai.
+            L&apos;essai gratuit concerne Basique. Essentiel et Professionnel se paient dès
+            aujourd&apos;hui.
+          </p>
+        )}
+
+        {souscrit && (
+          <p className="ob-lede">
+            Vous changez de formule ? Le nouveau mois est payé aujourd&apos;hui, et le reste de
+            l&apos;ancien est déduit de votre prochain paiement.
           </p>
         )}
 
@@ -176,6 +186,11 @@ export default function ChoixFormule({
                   {plan.amount} <span className="plan-cur">CHF</span>
                   <span className="plan-per">par mois, sans engagement</span>
                 </div>
+                {plan.id === "basique" && joursOfferts > 0 && (
+                  <p className="plan-essai">
+                    {joursOfferts === 1 ? "Encore 1 jour gratuit" : `${joursOfferts} jours gratuits`}
+                  </p>
+                )}
                 {plan.highlight && <p className="plan-highlight">{plan.highlight}</p>}
 
                 <p className="plan-list-titre">{titre}</p>
@@ -219,6 +234,12 @@ export default function ChoixFormule({
             );
           })}
         </div>
+
+        {souscrit && (
+          <div className="plan-gerer">
+            <EspaceClient>Ma carte, mes paiements, résilier</EspaceClient>
+          </div>
+        )}
 
         <p className="plan-secure">
           Le paiement est traité par Stripe. Vos coordonnées bancaires ne passent

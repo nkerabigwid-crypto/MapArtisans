@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
 import { getRepo } from "@/lib/server/repo";
-import { verifierSignature } from "@/lib/server/paiement/stripe";
+import { arreterAbonnementRemplace, verifierSignature } from "@/lib/server/paiement/stripe";
 import { envoyerBienvenue } from "@/lib/server/email/bienvenue";
+import { resolveEmailSender } from "@/lib/server/email/sender";
 import { emettreFacture } from "@/lib/server/billing/emission";
 import { lancerPreparation } from "@/lib/server/fiche/preparation";
 import { PLANS, type PlanId } from "@/lib/data";
@@ -83,62 +84,56 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
         throw new Error(`Session ${session.id} sans client_reference_id.`);
       }
 
+      const abonnementId = identifiant(session.subscription);
+      const avant = await repo.findCompanyForUser(userId);
+      const ancien = avant?.stripeSubscriptionId ?? null;
+      const enRegle = avant?.subscriptionStatus === "active";
       await repo.majAbonnement({
         userId,
         statut: "active",
-        stripeCustomerId:
-          typeof session.customer === "string" ? session.customer : session.customer?.id ?? null,
+        stripeCustomerId: identifiant(session.customer),
+        stripeSubscriptionId: abonnementId,
         planId: session.metadata?.planId ?? null,
       });
 
       const utilisateur = await repo.findUserById(userId);
+
+      // Il a changé de formule. Le nouvel abonnement est enregistré AVANT d'arrêter
+      // l'ancien : Stripe nous annoncera cet arrêt, et il ne doit couper personne.
+      if (ancien && abonnementId && ancien !== abonnementId) {
+        if (!(await arreterAbonnementRemplace(ancien, { avoir: enRegle }))) {
+          await signalerDoublePrelevement(ancien, utilisateur?.email ?? userId);
+        }
+      }
+
       if (utilisateur) {
-        // L'échec d'envoi ne relève pas : le paiement est encaissé et
-        // l'abonnement actif. Faire échouer le webhook ferait rejouer le
-        // paiement par Stripe pour un e-mail non parti.
         /*
-         * Le palier et son prix accompagnent le message : c'est ce qui
-         * distingue un accusé d'abonnement d'un simple « votre compte est
-         * actif ». Un client qui ne retrouve nulle part la trace de ce qu'il
-         * vient de payer écrit au support — ou demande une opposition.
+         * L'échec d'envoi ne relève pas : l'abonnement est ouvert. Faire échouer
+         * le webhook ferait rejouer l'événement pour un e-mail non parti.
          *
-         * Le tarif vient du catalogue et non de Stripe : les deux doivent
-         * s'accorder, et un écart doit se voir ici plutôt que sur la facture.
+         * Le palier, son prix et la date du premier prélèvement accompagnent le
+         * message. Un client qui ne retrouve nulle part la trace de ce qu'il a
+         * accepté écrit au support — ou demande une opposition.
+         *
+         * La facture, elle, part à l'encaissement : voir `invoice.paid`.
          */
         const palier = PLANS.find((p) => p.id === session.metadata?.planId);
+        const jours = Number(session.metadata?.joursEssai ?? 0);
         await envoyerBienvenue(
           {
             userId,
             email: utilisateur.email,
             abonnement: palier
-              ? { palier: palier.name, montantCentimes: palier.amount * 100 }
+              ? {
+                  palier: palier.name,
+                  montantCentimes: palier.amount * 100,
+                  premierPrelevement:
+                    jours > 0 ? new Date((evenement.created + jours * 86_400) * 1000) : null,
+                }
               : null,
           },
           { repo },
         );
-
-        /*
-         * La facture suit le même principe : `emettreFacture` ne lève jamais.
-         * En Suisse elle n'est pas une courtoisie mais la pièce comptable que
-         * le client doit produire, et que le CO impose de conserver dix ans.
-         *
-         * `session.id` sert de clé d'idempotence en base : un webhook rejoué
-         * retrouve la facture existante au lieu d'en émettre une seconde.
-         */
-        /*
-         * Le nom d'entreprise vient de la base, pas de Stripe : c'est celui que
-         * l'artisan a saisi à l'inscription, et celui qu'il reconnaîtra sur sa
-         * pièce comptable.
-         */
-        const entrepriseClient = await repo.findCompanyForUser(userId);
-        await emettreFacture({
-          repo,
-          userId,
-          email: utilisateur.email,
-          raisonSocialeClient: entrepriseClient?.companyName ?? null,
-          planId: (session.metadata?.planId as PlanId | undefined) ?? null,
-          stripeSessionId: session.id,
-        });
       }
       break;
     }
@@ -147,31 +142,70 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
       /*
        * L'ARGENT EST ENCAISSÉ, et c'est ici seulement qu'on le sait.
        *
-       * `checkout.session.completed` arrive dès le choix de la formule, au début
-       * des jours gratuits : rien n'est encore payé. Stripe envoie aussi une
-       * facture « payée » de 0 CHF ce jour-là, d'où le contrôle du montant.
+       * `checkout.session.completed` arrive dès la souscription, jours gratuits
+       * compris. Stripe envoie aussi une facture « payée » de 0 CHF ce jour-là,
+       * d'où le contrôle du montant.
        */
       const facture = evenement.data.object as Stripe.Invoice;
       if (facture.amount_paid <= 0) break;
-      const userId = retrouverUtilisateur(facture);
-      if (!userId) {
+      const { userId, planId, abonnementId } = lireAbonnement(facture);
+      const utilisateur = userId ? await repo.findUserById(userId) : null;
+      if (!userId || !utilisateur) {
         console.error(`[stripe] facture ${facture.id} payée sans utilisateur connu.`);
         break;
       }
-      // Une carte refusée puis acceptée remet le compte en règle. Un abonnement
-      // résilié, lui, ne repart pas parce qu'une dernière facture est réglée.
       const entreprise = await repo.findCompanyForUser(userId);
-      if (entreprise && entreprise.subscriptionStatus !== "canceled") {
-        await repo.majAbonnement({ userId, statut: "active" });
+      /*
+       * Une carte refusée puis acceptée remet le compte en règle. Deux cas ne
+       * changent rien : une dernière facture réglée après résiliation, et un
+       * autre abonnement que le sien — celui qu'il vient de quitter, ou celui
+       * que `checkout.session.completed` est sur le point d'enregistrer.
+       */
+      const enCours = entreprise?.stripeSubscriptionId;
+      if (
+        entreprise &&
+        entreprise.subscriptionStatus !== "canceled" &&
+        (!enCours || !abonnementId || enCours === abonnementId)
+      ) {
+        await repo.majAbonnement({ userId, statut: "active", planId });
       }
+
+      /*
+       * Une facture par encaissement, donc une par mois. Elle partait à la
+       * souscription : le client en essai recevait une facture « payée » sans
+       * avoir rien payé, et plus aucune ensuite.
+       *
+       * Le nom d'entreprise vient de la base, pas de Stripe : c'est celui que
+       * l'artisan a saisi à l'inscription, et celui qu'il reconnaîtra sur sa
+       * pièce comptable. `emettreFacture` ne lève jamais.
+       */
+      await emettreFacture({
+        repo,
+        userId,
+        email: utilisateur.email,
+        raisonSocialeClient: entreprise?.companyName ?? null,
+        planId: planId ?? (entreprise?.planId as PlanId | undefined) ?? null,
+        montantCentimes: facture.amount_paid,
+        stripeSessionId: facture.id ?? null,
+      });
       await lancerPreparation(repo, userId);
       break;
     }
 
     case "invoice.payment_failed": {
-      const facture = evenement.data.object as Stripe.Invoice;
-      const userId = retrouverUtilisateur(facture);
-      if (userId) await repo.majAbonnement({ userId, statut: "past_due" });
+      const { userId, abonnementId } = lireAbonnement(evenement.data.object as Stripe.Invoice);
+      // Seul un abonné peut être en retard. Une carte refusée AU MOMENT de
+      // souscrire ne doit ni couper un essai en cours, ni rouvrir un compte résilié.
+      const statut = userId
+        ? (await repo.findCompanyForUser(userId))?.subscriptionStatus
+        : undefined;
+      if (
+        userId &&
+        (statut === "active" || statut === "past_due") &&
+        (await estLeSien(repo, userId, abonnementId))
+      ) {
+        await repo.majAbonnement({ userId, statut: "past_due" });
+      }
       break;
     }
 
@@ -181,7 +215,9 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
       // nous, et le client continuerait d'être servi sans payer.
       const abonnement = evenement.data.object as Stripe.Subscription;
       const userId = abonnement.metadata?.userId ?? null;
-      if (userId) await repo.majAbonnement({ userId, statut: "canceled" });
+      if (userId && (await estLeSien(repo, userId, abonnement.id))) {
+        await repo.majAbonnement({ userId, statut: "canceled" });
+      }
       break;
     }
 
@@ -192,23 +228,60 @@ async function traiter(evenement: Stripe.Event, repo: ReturnType<typeof getRepo>
   }
 }
 
+const identifiant = (objet: string | { id: string } | null | undefined): string | null =>
+  typeof objet === "string" ? objet : (objet?.id ?? null);
+
+/** L'abonnement est-il celui en cours ? Un ancien, remplacé, ne coupe personne. */
+async function estLeSien(
+  repo: ReturnType<typeof getRepo>,
+  userId: string,
+  abonnementId: string | null,
+): Promise<boolean> {
+  const enCours = (await repo.findCompanyForUser(userId))?.stripeSubscriptionId;
+  return !enCours || !abonnementId || enCours === abonnementId;
+}
+
+/** Il paierait deux formules : une personne doit arrêter l'ancienne chez Stripe. */
+async function signalerDoublePrelevement(abonnementId: string, client: string): Promise<void> {
+  const to = process.env.FACTURATION_EMAIL?.trim();
+  if (!to) return;
+  const texte = `${client} a changé de formule, mais l'ancien abonnement ${abonnementId} n'a pas pu être arrêté. Annulez-le dans Stripe, sinon il paiera deux fois.`;
+  try {
+    await resolveEmailSender().send({
+      to,
+      subject: "À faire dans Stripe : arrêter un ancien abonnement",
+      text: texte,
+      html: `<p>${texte}</p>`,
+    });
+  } catch (erreur) {
+    console.error("[stripe] alerte non envoyée :", erreur);
+  }
+}
+
 /**
- * Retrouve l'utilisateur derrière une facture.
+ * Le client, la formule et l'abonnement derrière une facture.
  *
  * Par les métadonnées de l'abonnement, posées à la création de la session.
  * L'e-mail de la facture ne conviendrait pas : le client peut en saisir un
  * autre chez Stripe, et on passerait un compte en impayé au mauvais nom.
  *
- * Stripe a déplacé ces métadonnées sous `parent` en 2025. La forme reçue dépend
+ * Stripe a déplacé ces informations sous `parent` en 2025. La forme reçue dépend
  * de la version réglée sur le webhook, pas de la nôtre : on lit les deux.
  */
-function retrouverUtilisateur(facture: Stripe.Invoice): string | null {
+function lireAbonnement(facture: Stripe.Invoice): {
+  userId: string | null;
+  planId: PlanId | null;
+  abonnementId: string | null;
+} {
   const ancienne = facture as unknown as {
+    subscription?: string | { id: string } | null;
     subscription_details?: { metadata?: Record<string, string> | null } | null;
   };
-  return (
-    facture.parent?.subscription_details?.metadata?.userId ??
-    ancienne.subscription_details?.metadata?.userId ??
-    null
-  );
+  const details = facture.parent?.subscription_details;
+  const meta = details?.metadata ?? ancienne.subscription_details?.metadata;
+  return {
+    userId: meta?.userId ?? null,
+    planId: PLANS.find((p) => p.id === meta?.planId)?.id ?? null,
+    abonnementId: identifiant(details?.subscription ?? ancienne.subscription),
+  };
 }

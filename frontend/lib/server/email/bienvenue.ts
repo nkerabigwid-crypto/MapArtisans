@@ -1,6 +1,6 @@
 // PAS de `import "server-only"` : importé par workers/, hors du bundler Next.
 import { createMagicLink, magicLinkUrl } from "@/lib/server/magicLink";
-import { composeWelcomeEmail } from "./welcome";
+import { composeWelcomeEmail, type WelcomeEmailData } from "./welcome";
 import { resolveEmailSender, type EmailSender } from "./sender";
 import { SITE_URL } from "@/lib/site";
 import type { Repo } from "@/lib/server/repo";
@@ -27,7 +27,7 @@ export async function envoyerBienvenue(
     /** Facture PDF, si elle a été produite. */
     facture?: { nom: string; contenu: Buffer } | null;
     /** Renseigné quand ce message suit un paiement, pour le confirmer. */
-    abonnement?: { palier: string; montantCentimes: number } | null;
+    abonnement?: WelcomeEmailData["abonnement"];
   },
   deps: { repo: Repo; sender?: EmailSender } = { repo: undefined as never },
 ): Promise<{ envoye: boolean; raison?: string }> {

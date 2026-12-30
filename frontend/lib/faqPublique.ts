@@ -207,7 +207,8 @@ export const FAQ_PUBLIQUE: SectionFaq[] = [
         question: "Puis-je arrêter quand je veux ?",
         reponse:
           "<p>Oui, en un clic depuis vos réglages, sans engagement ni frais de sortie. " +
-          "L'essai de quatorze jours ne demande pas de carte bancaire.</p>" +
+          "L'essai de quatorze jours concerne la formule Basique et ne demande pas de carte " +
+          "bancaire. Essentiel et Professionnel se paient dès le premier mois.</p>" +
           "<p>Votre fiche Google reste la vôtre : les demandes d'avis s'arrêtent, rien n'est " +
           "supprimé.</p>",
       },

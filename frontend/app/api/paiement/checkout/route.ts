@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getRepo } from "@/lib/server/repo";
 import { verifySession, sessionCookie } from "@/lib/server/session";
+import { joursOfferts } from "@/lib/server/essai";
 import { creerSessionCheckout } from "@/lib/server/paiement/stripe";
 import { PLANS, type PlanId } from "@/lib/data";
 import { SITE_URL } from "@/lib/site";
@@ -41,11 +42,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Compte introuvable." }, { status: 401 });
   }
 
+  const entreprise = await repo.findCompanyForUser(utilisateur.id);
+  if (!entreprise) {
+    return NextResponse.json({ error: "Terminez d'abord votre inscription." }, { status: 409 });
+  }
+  // Un second abonnement identique serait prélevé en plus du premier. Une carte
+  // refusée se change dans l'espace client, pas en souscrivant de nouveau.
+  const abonne = ["active", "past_due"].includes(entreprise.subscriptionStatus);
+  if (abonne && entreprise.planId === planId) {
+    return NextResponse.json({ error: "C'est déjà votre formule." }, { status: 409 });
+  }
+
   try {
     const { url } = await creerSessionCheckout({
       planId: planId as PlanId,
       userId: utilisateur.id,
       email: utilisateur.email,
+      joursEssai: joursOfferts(planId as PlanId, entreprise),
+      stripeCustomerId: entreprise.stripeCustomerId,
       baseUrl: SITE_URL,
     });
     return NextResponse.json({ url });

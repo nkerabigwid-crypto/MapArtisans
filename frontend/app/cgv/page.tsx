@@ -113,8 +113,14 @@ export default function CgvPage() {
 
       <h2 className="legal-h2">4. Essai gratuit</h2>
       <p>
-        Quatorze jours, sans carte bancaire. À l&apos;issue de l&apos;essai, aucun prélèvement
-        n&apos;a lieu sans une souscription explicite.
+        Quatorze jours, pour la formule Basique seulement, sans carte bancaire. À l&apos;issue de
+        l&apos;essai, aucun prélèvement n&apos;a lieu sans une souscription explicite. Souscrire
+        Basique pendant l&apos;essai demande une carte : le premier prélèvement a lieu à la fin des
+        jours gratuits.
+      </p>
+      <p>
+        Les formules Essentiel et Professionnel n&apos;ont pas d&apos;essai : le premier mois est
+        payé à la souscription.
       </p>
 
       <h2 className="legal-h2">5. Résiliation</h2>
@@ -122,6 +128,10 @@ export default function CgvPage() {
         À tout moment depuis les réglages du compte, sans préavis ni frais de sortie.
         L&apos;abonnement reste actif jusqu&apos;à la fin de la période déjà réglée. Aucun
         remboursement au prorata n&apos;est prévu.
+      </p>
+      <p>
+        Lors d&apos;un changement de formule, le premier mois de la nouvelle est payé
+        immédiatement ; la part non utilisée de l&apos;ancienne est déduite des paiements suivants.
       </p>
 
       <h2 className="legal-h2">6. Accès à votre fiche Google</h2>

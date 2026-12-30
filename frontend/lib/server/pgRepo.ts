@@ -23,6 +23,7 @@ import type {
 import { PREFIXE_AVIS_SAISI, normalizeEmail } from "./repo";
 import { genererWidgetKey } from "./assistant/access";
 import { idSansAcces } from "./google/identifiant";
+import { PLANS } from "@/lib/data";
 
 /**
  * Dépôt PostgreSQL — l'implémentation de production.
@@ -216,6 +217,8 @@ function versEntreprise(r: any): CompanyRecord {
     planId: r.plan_id ?? "basique",
     country: r.country ?? "CH",
     planAmount: Number(r.plan_amount ?? 0),
+    stripeCustomerId: r.stripe_customer_id ?? null,
+    stripeSubscriptionId: r.stripe_subscription_id ?? null,
     subscriptionStatus: r.subscription_status ?? "trialing",
     paymentFailedAt: r.payment_failed_at ?? null,
     gracePeriodEndsAt: r.grace_period_ends_at ?? null,
@@ -654,9 +657,16 @@ export const pgRepo: Repo = {
       valeurs.push(input.stripeCustomerId);
       champs.push(`stripe_customer_id = $${valeurs.length}`);
     }
-    if (input.planId) {
-      valeurs.push(input.planId);
-      champs.push(`plan_id = $${valeurs.length}`);
+    if (input.stripeSubscriptionId) {
+      valeurs.push(input.stripeSubscriptionId);
+      champs.push(`stripe_subscription_id = $${valeurs.length}`);
+    }
+    const palier = PLANS.find((p) => p.id === input.planId);
+    if (palier) {
+      // Le prix suit la formule : resté à 49, l'écran du client et notre revenu
+      // mensuel auraient menti dès la première souscription à Essentiel.
+      valeurs.push(palier.id, palier.amount);
+      champs.push(`plan_id = $${valeurs.length - 1}`, `plan_amount = $${valeurs.length}`);
     }
     // `payment_failed_at` est effacé au retour à l'état actif : le laisser
     // ferait afficher un bandeau d'impayé à un client qui a régularisé.

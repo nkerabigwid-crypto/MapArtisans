@@ -3408,3 +3408,7 @@ button.lp-btn:not(.ghost) { border: 0; }
   grid-column: 2; grid-row: 1 / span 2; align-self: center; min-height: 44px; padding: 0 0.4rem;
   border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--t-sm); cursor: pointer;
 }
+
+/* Jours gratuits restants, sur la seule formule qui en offre. */
+.plan-essai { margin: 0.6rem 0 0.9rem; text-align: center; font-weight: 600; color: var(--accent); }
+.plan-gerer { margin: 1.5rem 0; text-align: center; }

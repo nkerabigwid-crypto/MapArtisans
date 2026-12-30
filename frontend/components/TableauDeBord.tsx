@@ -253,7 +253,7 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
       )}
 
       {isPastDue && (
-        <SubscriptionBanner company={company} onFixPayment={() => setView("settings")} />
+        <SubscriptionBanner company={company} />
       )}
 
       {/* Abonnement résilié : le service a cessé, afficher un dashboard vivant
@@ -275,6 +275,7 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
             <AucuneFiche
               companyName={activeCompany.company_name}
               preparation={donnees.preparation}
+              enEssai={company.subscription_status === "trialing"}
             />
           ) : (
             <ViewGate skeleton={<HomeSkeleton />} what="votre visibilité">

@@ -148,6 +148,8 @@ model Company {
   /// Montant mensuel exprimé dans `currency`.
   planAmount         Decimal?           @map("plan_amount") @db.Decimal(8, 2)
   stripeCustomerId   String?            @map("stripe_customer_id") @db.VarChar(255)
+  /// L'abonnement en cours. Un ancien, remplacé, ne doit plus rien changer ici.
+  stripeSubscriptionId String?          @map("stripe_subscription_id") @db.VarChar(255)
   subscriptionStatus SubscriptionStatus @default(incomplete) @map("subscription_status")
   /// Dates issues de Stripe — alimentent le bandeau past_due et l'écran de résiliation.
   paymentFailedAt    DateTime?          @map("payment_failed_at") @db.Timestamptz(6)

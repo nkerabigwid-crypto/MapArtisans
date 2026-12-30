@@ -1,4 +1,5 @@
 // PAS de `import "server-only"` : importé par workers/, hors du bundler Next.
+import type { PlanId } from "@/lib/data";
 
 /**
  * Essai gratuit.
@@ -31,6 +32,28 @@
  * essai — face à un abonnement à 49 CHF par mois.
  */
 export const DUREE_ESSAI_JOURS = 14;
+
+/**
+ * Jours gratuits accordés au moment de souscrire.
+ *
+ * Déo, 30.12.2026 : l'essai reste seulement pour Basique. Essentiel et
+ * Professionnel se paient à la souscription.
+ *
+ * Pour Basique, la souscription ne rouvre pas quatorze jours : elle garde ceux
+ * qui restent. Et un ancien abonné n'en reçoit plus, sinon il suffirait de
+ * résilier et de revenir.
+ */
+export function joursOfferts(
+  planId: PlanId,
+  etat: Pick<EtatAbonnement, "subscriptionStatus" | "trialEndsAt">,
+  maintenant: Date = new Date(),
+): number {
+  if (planId !== "basique") return 0;
+  if (etat.subscriptionStatus !== "trialing" && etat.subscriptionStatus !== "incomplete") return 0;
+  return etat.trialEndsAt
+    ? Math.max(0, joursRestants(etat.trialEndsAt, maintenant) ?? 0)
+    : DUREE_ESSAI_JOURS;
+}
 
 export interface EtatAbonnement {
   subscriptionStatus: "incomplete" | "trialing" | "active" | "past_due" | "canceled";
