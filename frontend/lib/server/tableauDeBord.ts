@@ -1,8 +1,9 @@
 // PAS de `import "server-only"` : même raison que les autres modules de
 // lib/server/ — voir la note détaillée dans ai/openai.ts.
+import { etapeAvis, type EtapeAvis } from "@/lib/server/reviewPolicy";
 import { getRepo } from "@/lib/server/repo";
 import { resolveTradeOrDefault } from "@/lib/trades";
-import { PLANS, motsClesMax } from "@/lib/data";
+import { PLANS, assistantInclus, motsClesMax } from "@/lib/data";
 import { accesAutorise, messageBlocage } from "@/lib/server/essai";
 import { autoriserEnvoi, messageApproche } from "@/lib/server/sms/quota";
 import { googleOuvert } from "@/lib/server/google/oauth";
@@ -15,6 +16,7 @@ import type {
   QrCode,
   PlanId,
   Country,
+  EtatAssistant,
   SuiviMotCle,
 } from "@/lib/data";
 
@@ -75,6 +77,11 @@ export interface DonneesTableauDeBord {
   motsClesMax: number;
   /** La demande d'avis part-elle toute seule après un rendez-vous honoré ? */
   avisAutomatique: boolean;
+  /** Le client nous a confié la publication de ses réponses. */
+  avisGeres: boolean;
+  /** Adresse Google à ajouter comme gestionnaire. `null` tant qu'elle n'est pas fixée. */
+  emailGestion: string | null;
+  assistant: EtatAssistant;
   /** `true` tant qu'aucune fiche Google n'est rattachée. */
   sansFiche: boolean;
   /** Jours d'essai restants. `null` hors essai (abonné, ou essai terminé). */
@@ -102,6 +109,13 @@ export interface DonneesTableauDeBord {
   /** `true` pour un administrateur : affiche l'accès à la console. */
   estAdmin: boolean;
 }
+
+const STATUT_AVIS: Record<EtapeAvis, Review["status"]> = {
+  a_valider: "needs_review",
+  a_publier: "approved",
+  en_ligne: "published",
+  sans_reponse: "no_reply",
+};
 
 function versDateIso(d: Date | null): string | null {
   return d ? d.toISOString().slice(0, 10) : null;
@@ -162,6 +176,9 @@ export async function chargerTableauDeBord(
     ? messageApproche(entreprise.planId, smsEnvoyes)
     : null;
 
+  const inclus = assistantInclus(entreprise.planId);
+  // Montrée aux seuls clients connectés, jamais sur le site public.
+  const emailGestion = process.env.GOOGLE_GESTION_EMAIL?.trim() || null;
   const fiches = await repo.listProfilesForUser(userId);
   const fiche = fiches[0] ?? null;
 
@@ -178,6 +195,9 @@ export async function chargerTableauDeBord(
       suivi: [],
       motsClesMax: motsClesMax(entreprise.planId),
       avisAutomatique: true,
+      avisGeres: false,
+      emailGestion,
+      assistant: { inclus, actif: false, questionsOuvertes: 0 },
       sansFiche: true,
       joursEssai: verdict.joursRestants,
       accesOuvert: verdict.ok,
@@ -188,12 +208,14 @@ export async function chargerTableauDeBord(
     };
   }
 
-  const [avis, publications, rdv, clients, suivi] = await Promise.all([
+  const [avis, publications, rdv, clients, suivi, reglages, faq] = await Promise.all([
     repo.listReviewsForProfile(fiche.id),
     repo.listerPosts(fiche.id),
     repo.listerRendezVous(fiche.id),
     repo.listerClients(fiche.id),
     suiviDesPositions(repo, fiche.id, entreprise.planId),
+    repo.findAssistantSettingsForUser(userId, fiche.id),
+    repo.listerFaqAssistant(fiche.id),
   ]);
 
   const profile: GoogleProfile = {
@@ -218,7 +240,7 @@ export async function chargerTableauDeBord(
         rating: r.rating,
         comment: r.comment ?? "",
         // `pending` côté base signifie « réponse à valider » côté écran.
-        status: r.status === "approved" ? "published" : "needs_review",
+        status: STATUT_AVIS[etapeAvis(r)],
         ai_reply_draft: r.aiReplyDraft ?? "",
         reply_text: r.replyText,
         review_date: "",
@@ -264,6 +286,13 @@ export async function chargerTableauDeBord(
     suivi,
     motsClesMax: motsClesMax(entreprise.planId),
     avisAutomatique: fiche.avisAutomatique,
+    avisGeres: Boolean(fiche.gestionnaireDepuis),
+    emailGestion,
+    assistant: {
+      inclus,
+      actif: inclus && Boolean(reglages?.isActive),
+      questionsOuvertes: inclus ? faq.filter((f) => !f.reponse).length : 0,
+    },
     sansFiche: false,
     joursEssai: verdict.joursRestants,
     accesOuvert: verdict.ok,

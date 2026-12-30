@@ -48,14 +48,22 @@ export default function ConfidentialitePage() {
       <p>
         <strong>Les données de votre fiche Google</strong> : avis reçus, réponses publiées,
         positions relevées. Le nom, l&apos;adresse et les positions viennent des données
-        publiques de Google Maps ; les avis, de l&apos;API Google avec votre consentement. Elles
-        ne servent qu&apos;à votre propre tableau de bord.
+        publiques de Google Maps ; les avis, de votre fiche, que vous nous avez confiée ou depuis
+        laquelle vous les copiez. Ils servent à votre tableau de bord et à préparer vos réponses.
       </p>
       <p>
         <strong>Les données de vos clients</strong> : nom et téléphone de ceux à qui vous
         demandez un avis, motif et date des rendez-vous. Elles servent à envoyer cette demande et
         à tenir votre agenda, rien d&apos;autre. Chaque SMS contient un lien pour ne plus en
         recevoir.
+      </p>
+
+      <p>
+        <strong>Les messages écrits à un assistant virtuel</strong> : ils sont transmis à OpenAI
+        pour rédiger la réponse. Nous ne conservons pas la conversation : elle reste dans le
+        navigateur du visiteur, trente jours au plus, et il peut l&apos;effacer. Nous gardons
+        seulement une demande de rendez-vous ou de rappel, et les questions restées sans réponse,
+        reformulées sans nom ni numéro.
       </p>
 
       <h2 className="legal-h2">Ce que nous ne faisons pas</h2>

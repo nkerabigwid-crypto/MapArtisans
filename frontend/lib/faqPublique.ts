@@ -173,12 +173,24 @@ export const FAQ_PUBLIQUE: SectionFaq[] = [
           "pouvez nous retirer à tout moment. Nous ne demandons jamais vos mots de passe.</p>",
       },
       {
+        question: "Que sait faire l'assistant virtuel ?",
+        reponse:
+          "<p>Il répond aux questions de vos clients, jour et nuit, à partir de votre site et des " +
+          "réponses que vous lui donnez. Quand un client veut un rendez-vous ou un rappel, il note " +
+          "son nom, son numéro et le moment souhaité, et vous recevez un SMS.</p>" +
+          "<p>Il n'invente ni prix ni délai. Une question qu'il ne connaît pas vous est transmise : " +
+          "vous répondez une fois, il s'en souvient. Pas de site ? Il a sa propre page, à partager " +
+          "par lien. Il est inclus à partir de la formule Essentiel.</p>",
+      },
+      {
         question: "Répondez-vous aux avis à ma place ?",
         reponse:
-          "<p>Pas encore. Lire vos avis et y répondre demande un accord de Google, que nous " +
-          "avons sollicité. En attendant, vous répondez depuis votre fiche Google.</p>" +
-          "<p>Quand cet accès sera ouvert, une réponse vous sera proposée pour chaque avis. Un " +
-          "avis mitigé ne recevra jamais de réponse sans votre accord.</p>",
+          "<p>Oui, avec votre accord à chaque fois. Vous nous ajoutez comme gestionnaire de votre " +
+          "fiche Google, sans donner de mot de passe. Pour chaque avis, bon ou mauvais, vous " +
+          "recevez notre réponse par e-mail. Vous dites OK, vous la changez ou vous la refusez, " +
+          "puis nous la publions.</p>" +
+          "<p>Vous préférez garder votre fiche pour vous ? Collez l'avis dans votre tableau de " +
+          "bord : la réponse s'écrit, vous la publiez vous-même.</p>",
       },
       {
         question: "Faut-il consulter un tableau de bord tous les jours ?",

@@ -304,7 +304,7 @@ describe("Ce que les formules promettent", () => {
     const { PLANS, decouperFonctions } = await import("../../data.ts");
     for (const p of PLANS) {
       const { restantes, aVenir } = decouperFonctions(p.features);
-      for (const f of restantes) assert.doesNotMatch(f, /bientôt|secrétaire|assistant/i, f);
+      for (const f of restantes) assert.doesNotMatch(f, /bientôt|secrétaire|téléphone, note/i, f);
       for (const f of aVenir) assert.match(f, /^Bientôt : /);
     }
   });

@@ -75,7 +75,8 @@ export const SOUS_TRAITANTS: SousTraitant[] = [
   {
     nom: "OpenAI",
     role: "Rédaction des publications et des réponses, assistant, questions de l'audit gratuit",
-    donnees: "Métier, ville, nom de l'entreprise, texte de l'avis",
+    donnees:
+      "Métier, ville, nom de l'entreprise, texte de l'avis, messages écrits à l'assistant virtuel",
     pays: "États-Unis",
   },
   {
@@ -117,4 +118,4 @@ export const CONSERVATION = [
 ];
 
 /** Date de dernière révision, affichée en bas des pages légales. */
-export const DERNIERE_REVISION = "31 août 2026";
+export const DERNIERE_REVISION = "30 décembre 2026";

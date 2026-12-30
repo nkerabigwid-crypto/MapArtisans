@@ -5,6 +5,7 @@ import type { MagicLinkRecord } from "./magicLink";
 import type { AgencyBrandingRecord } from "./branding";
 import type {
   AssistantSettingsRecord,
+  FaqAssistantRecord,
   EssaiARappeler,
   ClientRecord,
   RendezVousRecord,
@@ -18,7 +19,7 @@ import type {
   UserRecord,
   WeeklyStatsRecord,
 } from "./repo";
-import { normalizeEmail } from "./repo";
+import { PREFIXE_AVIS_SAISI, normalizeEmail } from "./repo";
 import { genererWidgetKey } from "./assistant/access";
 import { idSansAcces } from "./google/identifiant";
 
@@ -164,6 +165,10 @@ function versReglagesAssistant(r: any): AssistantSettingsRecord {
     widgetColor: r.widget_color,
     dailyMessageLimit: Number(r.daily_message_limit),
     isActive: Boolean(r.is_active),
+    siteUrl: r.site_url ?? null,
+    siteTexte: r.site_texte ?? null,
+    sitePages: Number(r.site_pages ?? 0),
+    siteLuLe: r.site_lu_le ?? null,
   };
 }
 
@@ -197,6 +202,7 @@ function versFiche(r: any): GoogleProfileRecord {
     latitude: r.latitude == null ? null : Number(r.latitude),
     longitude: r.longitude == null ? null : Number(r.longitude),
     avisAutomatique: r.auto_review_request ?? true,
+    gestionnaireDepuis: r.gestionnaire_depuis ?? null,
   } as GoogleProfileRecord;
 }
 
@@ -229,6 +235,9 @@ function versAvis(r: any): ReviewRecord {
     aiReplyDraft: r.ai_reply_draft ?? null,
     replyText: r.reply_text ?? null,
     status: r.status,
+    demandeLe: r.demande_le ?? null,
+    accordLe: r.accord_le ?? null,
+    refusLe: r.refus_le ?? null,
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -410,10 +419,76 @@ export const pgRepo: Repo = {
     return r.map(versAvis);
   },
 
-  async listPendingReviews(profileId) {
+  async creerAvis(input) {
     const r = await q(
-      "SELECT * FROM reviews WHERE google_profile_id = $1 AND status = 'pending' ORDER BY created_at",
-      [profileId],
+      `INSERT INTO reviews
+         (google_profile_id, google_review_id, reviewer_name, rating, comment, ai_reply_draft)
+       SELECT $1::uuid, $2 || gen_random_uuid(), $3::varchar, $4::smallint, $5::text, $6::text
+        WHERE NOT EXISTS (
+          SELECT 1 FROM reviews
+           WHERE google_profile_id = $1::uuid AND rating = $4::smallint
+             AND reviewer_name IS NOT DISTINCT FROM $3::varchar
+             AND comment IS NOT DISTINCT FROM $5::text)
+       RETURNING *`,
+      [
+        input.profileId,
+        PREFIXE_AVIS_SAISI,
+        input.reviewerName,
+        input.rating,
+        input.comment,
+        input.draft,
+      ],
+    );
+    return r[0] ? versAvis(r[0]) : null;
+  },
+
+  async noterDemandeAccord(reviewId) {
+    await q("UPDATE reviews SET demande_le = now() WHERE id = $1", [reviewId]);
+  },
+
+  async deciderReponse(reviewId, { accord, texte }) {
+    // La condition est DANS la requête : deux clics rapprochés, ou un client qui
+    // change d'avis pendant que nous copions son texte, ne passent qu'une fois.
+    const r = await q(
+      accord
+        ? `UPDATE reviews SET ai_reply_draft = COALESCE($2::text, ai_reply_draft),
+                              accord_le = now(), refus_le = NULL
+            WHERE id = $1 AND accord_le IS NULL AND status <> 'approved' RETURNING id`
+        : `UPDATE reviews SET refus_le = now()
+            WHERE id = $1 AND accord_le IS NULL AND status <> 'approved' RETURNING id`,
+      accord ? [reviewId, texte ?? null] : [reviewId],
+    );
+    return r.length > 0;
+  },
+
+  async listerAvisSuivis(limite = 200) {
+    const r = await q(
+      `SELECT * FROM reviews
+        WHERE status <> 'approved' AND refus_le IS NULL
+          AND (demande_le IS NOT NULL OR accord_le IS NOT NULL)
+        ORDER BY accord_le NULLS LAST, demande_le LIMIT $1`,
+      [limite],
+    );
+    return r.map(versAvis);
+  },
+
+  async majGestionnaire(profileId, actif) {
+    await q(
+      `UPDATE google_profiles
+          SET gestionnaire_depuis = CASE WHEN $2::boolean
+                THEN COALESCE(gestionnaire_depuis, now()) END
+        WHERE id = $1`,
+      [profileId, actif],
+    );
+  },
+
+  async listPendingReviews(profileId) {
+    // Un avis saisi à la main n'a pas d'identifiant Google : le traitement
+    // automatique ne saurait pas où publier sa réponse.
+    const r = await q(
+      `SELECT * FROM reviews WHERE google_profile_id = $1 AND status = 'pending'
+          AND google_review_id NOT LIKE $2 || '%' ORDER BY created_at`,
+      [profileId, PREFIXE_AVIS_SAISI],
     );
     return r.map(versAvis);
   },
@@ -1335,6 +1410,66 @@ export const pgRepo: Repo = {
     if (r.length === 0) throw new Error(`Réglages introuvables : ${input.profileId}`);
   },
 
+  async majSiteAssistant(input) {
+    const r = await q(
+      `UPDATE assistant_settings
+          SET site_url = $2, site_texte = $3, site_pages = $4, site_lu_le = now()
+        WHERE google_profile_id = $1 RETURNING google_profile_id`,
+      [input.profileId, input.url.slice(0, 300), input.texte, input.pages],
+    );
+    if (r.length === 0) throw new Error(`Réglages introuvables : ${input.profileId}`);
+  },
+
+  async listerFaqAssistant(profileId) {
+    return q<FaqAssistantRecord>(
+      `SELECT id, question, reponse, fois FROM assistant_faq
+        WHERE google_profile_id = $1
+        ORDER BY (reponse IS NOT NULL),
+                 CASE WHEN reponse IS NULL THEN fois END DESC NULLS LAST, created_at`,
+      [profileId],
+    );
+  },
+
+  async enregistrerFaqAssistant({ profileId, id, question, reponse }) {
+    if (id) {
+      // Le filtre par fiche est DANS la requête : un identifiant deviné ne doit
+      // pas permettre d'écrire dans la mémoire d'une autre entreprise.
+      const r = await q(
+        `UPDATE assistant_faq SET question = $3, reponse = $4, updated_at = now()
+          WHERE id = $2 AND google_profile_id = $1 RETURNING id`,
+        [profileId, id, question, reponse],
+      );
+      if (r.length === 0) throw new Error(`Question introuvable : ${id}`);
+      return;
+    }
+    await q(
+      `INSERT INTO assistant_faq (google_profile_id, question, reponse)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (google_profile_id, lower(question))
+       DO UPDATE SET reponse = EXCLUDED.reponse, updated_at = now()`,
+      [profileId, question, reponse],
+    );
+  },
+
+  async supprimerFaqAssistant(profileId, id) {
+    await q(`DELETE FROM assistant_faq WHERE id = $2 AND google_profile_id = $1`, [profileId, id]);
+  },
+
+  async noterQuestionOuverte(profileId, question, max) {
+    await q(
+      `INSERT INTO assistant_faq (google_profile_id, question)
+       SELECT $1::uuid, $2::varchar
+        WHERE EXISTS (SELECT 1 FROM assistant_faq
+                       WHERE google_profile_id = $1::uuid AND lower(question) = lower($2))
+           OR (SELECT count(*) FROM assistant_faq
+                WHERE google_profile_id = $1::uuid AND reponse IS NULL) < $3::int
+       ON CONFLICT (google_profile_id, lower(question))
+       DO UPDATE SET fois = assistant_faq.fois + 1
+        WHERE assistant_faq.reponse IS NULL`,
+      [profileId, question, max],
+    );
+  },
+
   async compterMessagesAssistant(profileId) {
     const r = await q<{ messages: string }>(
       `SELECT messages::text AS messages FROM assistant_usage
@@ -1378,10 +1513,15 @@ export const pgRepo: Repo = {
   },
 
   async creerRendezVous(input) {
-    await q(
+    const r = await q(
       `INSERT INTO appointments
          (google_profile_id, client_name, client_phone, client_email, requested_at, details)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
+       SELECT $1::uuid, $2::varchar, $3::varchar, $4::varchar, $5::timestamptz, $6::text
+        WHERE NOT EXISTS (
+          SELECT 1 FROM appointments
+           WHERE google_profile_id = $1::uuid AND client_phone = $3::varchar
+             AND requested_at = $5::timestamptz AND status = 'confirmed')
+       RETURNING id`,
       [
         input.profileId,
         input.clientName,
@@ -1391,6 +1531,7 @@ export const pgRepo: Repo = {
         input.details ?? null,
       ],
     );
+    return r.length > 0;
   },
 
   async listWeeklyStats() {

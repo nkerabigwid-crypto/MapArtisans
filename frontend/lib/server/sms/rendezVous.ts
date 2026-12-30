@@ -28,13 +28,20 @@ export interface RendezVousSms {
 
 const MARQUE_MAX = 24;
 
-/** Date compacte et sans ambiguïté : « 04.09 a 14h30 ». */
+/**
+ * Date compacte et sans ambiguïté : « 04.09 a 14h30 ».
+ *
+ * À l'heure SUISSE : elle était écrite en temps universel, et un rendez-vous de
+ * 14 h s'annonçait à 13 h en hiver, à 12 h en été.
+ */
 function quand(d: Date): string {
-  const jj = String(d.getUTCDate()).padStart(2, "0");
-  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const hh = String(d.getUTCHours()).padStart(2, "0");
-  const mn = String(d.getUTCMinutes()).padStart(2, "0");
-  return `${jj}.${mm} a ${hh}h${mn}`;
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("fr-CH", {
+      timeZone: "Europe/Zurich", hourCycle: "h23",
+      day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+    }).formatToParts(d).map((x) => [x.type, x.value]),
+  );
+  return `${p.day}.${p.month} a ${p.hour}h${p.minute}`;
 }
 
 export function composeRendezVousSms(data: RendezVousSms): string {

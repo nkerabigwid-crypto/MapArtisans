@@ -88,11 +88,16 @@ export function buildPrompt(ctx: ReviewContext): { system: string; user: string 
   // du genre « notre taxi a répondu à vos attentes ». On lui donne désormais
   // le libellé lisible et le vocabulaire du métier.
   const metier = resolveTradeOrDefault(ctx.tradeType);
+  // « notre taxi », pas « notre Taxi » : le modèle recopie la majuscule du libellé.
+  const nomMetier = metier.court === "VTC" ? metier.court : metier.court.toLowerCase();
 
   const communes = [
     "Tu rédiges, au nom d'un artisan, la réponse publique à un avis Google.",
     "Règles strictes :",
-    "- Français. Deux à quatre phrases, jamais davantage.",
+    // Un touriste qui écrit en anglais doit pouvoir lire la réponse, et le client
+    // suivant qui parle sa langue aussi.
+    "- Réponds dans la LANGUE DE L'AVIS ; en français s'il n'a pas de texte.",
+    "- Deux à quatre phrases, jamais davantage.",
     "- Jamais de promesse de résultat, de délai, ni de remise.",
     "- N'invente aucun détail absent de l'avis (date, montant, nom d'employé).",
     // Le nom de l'éditeur n'a rien à faire dans une réponse publique : en
@@ -104,9 +109,11 @@ export function buildPrompt(ctx: ReviewContext): { system: string; user: string 
   const specifiques = positif
     ? [
         "- Ton chaleureux et reconnaissant, jamais obséquieux.",
-        `- Mentionne naturellement le métier (${metier.label}) et la ville (${ctx.city})`,
+        `- Mentionne naturellement le métier (${nomMetier}) et la ville (${ctx.city})`,
         "  quand la phrase le porte sans sonner artificielle — c'est ce qui aide la",
         "  fiche à ressortir sur les recherches locales, pas un mot-clé plaqué.",
+        "  Accorde-les comme on parle : « votre coiffeur à Sion », jamais « salon de",
+        "  coiffeur ».",
         `- Vocabulaire de ce métier : ${metier.lexique}.`,
         "  Emploie ces termes s'ils conviennent, jamais tous à la fois. Un client",
         "  reconnaît immédiatement une réponse qui ne parle pas son métier.",
@@ -150,6 +157,11 @@ export function buildPrompt(ctx: ReviewContext): { system: string; user: string 
       : "Avis : aucun texte, le client a laisse une note seule.",
     "",
     "Rédige uniquement la réponse, sans guillemets ni préambule.",
+    // Sans cette règle, un avis espagnol recevait « Nos alegra saber que la coupe
+    // vous a plu » : les consignes sont en français, et le modèle les recopiait
+    // (essai du 30.12.2026).
+    "Si l'avis n'est pas en français : pas un seul mot français, sauf le nom de " +
+      "l'entreprise et la ville. Traduis le métier, ou ne le cite pas, et ne signe pas.",
   ].join("\n");
 
   return { system, user };
@@ -184,6 +196,39 @@ export function classifyOpenAiError(err: unknown): never {
   throw err;
 }
 
+/**
+ * Le modèle nomme la langue de l'avis AVANT d'écrire. Sans cette étape, il
+ * répondait en français à un avis anglais ou italien.
+ */
+const REPONSE_AVIS = {
+  type: "json_schema" as const,
+  json_schema: {
+    name: "reponse_avis",
+    strict: true,
+    schema: {
+      type: "object",
+      properties: {
+        langue: {
+          type: "string",
+          description: "Langue du texte de l'avis. « français » s'il n'a pas de texte.",
+        },
+        reponse: { type: "string", description: "La réponse, entièrement dans cette langue." },
+      },
+      required: ["langue", "reponse"],
+      additionalProperties: false,
+    },
+  },
+};
+
+function lireReponse(brut: string | null | undefined): string | null {
+  try {
+    const r = (JSON.parse(brut ?? "") as { reponse?: unknown }).reponse;
+    return typeof r === "string" ? r.trim() || null : null;
+  } catch {
+    return null;
+  }
+}
+
 export const openAiReplyGenerator: ReplyGenerator = {
   async generateReply(context) {
     const { system, user } = buildPrompt(context);
@@ -192,15 +237,16 @@ export const openAiReplyGenerator: ReplyGenerator = {
     return withBackoff(async () => {
       try {
         const completion = await client.chat.completions.create({
-          model: "gpt-4o-mini",
-          max_tokens: 220,
-          temperature: 0.6,
+          model: "gpt-5.4-mini",
+          reasoning_effort: "none",
+          max_completion_tokens: 500,
+          response_format: REPONSE_AVIS,
           messages: [
             { role: "system", content: system },
             { role: "user", content: user },
           ],
         });
-        const text = completion.choices[0]?.message?.content?.trim();
+        const text = lireReponse(completion.choices[0]?.message?.content);
         if (!text) throw new Error("Réponse vide renvoyée par le modèle.");
         return text;
       } catch (err) {

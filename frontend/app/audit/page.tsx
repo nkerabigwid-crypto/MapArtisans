@@ -50,9 +50,9 @@ const STATUS_TEXT: Record<string, string> = {
 /** Ce que chaque formule change, en une phrase lisible à l'impression. */
 const POUR_QUI: Record<PlanId, string> = {
   basique:
-    "Vos clients servis reçoivent la demande d'avis tout seuls. Une recherche suivie, un SMS chaque semaine.",
+    "Vos clients servis reçoivent la demande d'avis tout seuls, et chaque avis reçoit sa réponse après votre OK. Une recherche suivie, un SMS chaque semaine.",
   essentiel:
-    "Tout Basique, plus cinq recherches suivies, un an d'historique et le QR code pour vos factures et votre véhicule.",
+    "Tout Basique, plus un assistant virtuel qui répond à vos clients, cinq recherches suivies, un an d'historique et le QR code.",
   professionnel:
     "Tout Essentiel, plus votre fiche Google et vos réseaux sociaux gérés par nous, et l'agenda en ligne.",
 };

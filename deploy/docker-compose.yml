@@ -67,6 +67,9 @@ services:
       GOOGLE_ACCES_ACCORDE: ${GOOGLE_ACCES_ACCORDE:-}
       # Audits publics avec questions a l'IA, par jour. Environ 0.11 USD chacun.
       AUDIT_IA_PLAFOND_JOUR: ${AUDIT_IA_PLAFOND_JOUR:-30}
+      # Compte Google que le client ajoute comme gestionnaire. Vide : l'écran lui
+      # dit de nous écrire.
+      GOOGLE_GESTION_EMAIL: ${GOOGLE_GESTION_EMAIL:-}
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID}
       # Twilio accepte deux couples d'identifiants. Les clés API sont
       # révocables une par une ; le jeton du compte ne l'est pas, le révoquer

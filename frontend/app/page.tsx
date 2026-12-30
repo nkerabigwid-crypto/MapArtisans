@@ -43,16 +43,26 @@ const FEATURES = [
   },
   {
     n: "02",
+    t: "Une réponse à chaque avis",
+    d: "Un avis arrive, bon ou mauvais. Vous recevez la réponse par e-mail, écrite pour votre métier. Vous dites OK, nous la publions. Rien ne part sans vous.",
+  },
+  {
+    n: "03",
+    t: "L'assistant virtuel",
+    d: "Il répond à vos clients jour et nuit, sur votre site ou par un simple lien. Il retient ce que vous lui apprenez, note les demandes de rendez-vous et vous prévient par SMS.",
+  },
+  {
+    n: "04",
     t: "La Geo-Grid, sans jargon",
     d: "Votre visibilité quartier par quartier, relevée chaque semaine. Un point vert, ambre ou rouge par zone : vous voyez d'un coup d'œil où l'on ne vous trouve pas.",
   },
   {
-    n: "03",
+    n: "05",
     t: "Le rapport SMS hebdomadaire",
     d: "Pas de tableau de bord à consulter. Un SMS par semaine : votre position, et ce qui a changé depuis la semaine d'avant.",
   },
   {
-    n: "04",
+    n: "06",
     t: "Le QR code de collecte d'avis",
     d: "Au comptoir, sur vos factures, sur votre véhicule. Le client scanne, il arrive sur votre formulaire d'avis Google. Présenté à tout le monde, sans tri : c'est la seule méthode que Google autorise, et celle qui ne met jamais votre fiche en danger.",
   },

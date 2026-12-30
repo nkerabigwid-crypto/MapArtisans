@@ -31,3 +31,16 @@ export const AUTO_REPLY_MIN_RATING = 4;
 export function estAvisPositif(rating: number): boolean {
   return rating >= AUTO_REPLY_MIN_RATING;
 }
+
+/** Où en est la réponse à un avis, du point de vue de l'entreprise. */
+export type EtapeAvis = "a_valider" | "a_publier" | "en_ligne" | "sans_reponse";
+
+export function etapeAvis(r: {
+  status: string;
+  accordLe?: Date | null;
+  refusLe?: Date | null;
+}): EtapeAvis {
+  if (r.status === "approved") return "en_ligne";
+  if (r.accordLe) return "a_publier";
+  return r.refusLe ? "sans_reponse" : "a_valider";
+}

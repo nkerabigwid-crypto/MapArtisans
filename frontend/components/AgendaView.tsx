@@ -18,6 +18,8 @@ interface AgendaViewProps {
   profileId: string | null;
   /** L'agenda est inclus dans Professionnel. */
   inclus: boolean;
+  /** L'assistant du site peut-il remplir cet écran ? */
+  assistant: boolean;
   onAjoute: () => void;
   /** Renvoie ce qu'il advient de la demande d'avis, ou `null`. */
   onStatut: (id: string, statut: "honored" | "canceled") => Promise<string | null>;
@@ -50,6 +52,7 @@ export default function AgendaView({
   rendezVous,
   profileId,
   inclus,
+  assistant,
   onAjoute,
   onStatut,
 }: AgendaViewProps) {
@@ -75,7 +78,9 @@ export default function AgendaView({
         <p className="agenda-vide">
           {inclus
             ? "Aucun rendez-vous pour l'instant. Après chaque visite, touchez « Client servi » : la demande d'avis part toute seule."
-            : "L'agenda est inclus dans la formule Professionnel."}
+            : assistant
+              ? "Les demandes reçues par votre assistant s'affichent ici. Pour y noter aussi vos propres rendez-vous, passez à Professionnel."
+              : "L'agenda est inclus dans la formule Professionnel."}
         </p>
         {inclus && profileId && <AjoutRendezVous profileId={profileId} onAjoute={onAjoute} />}
       </div>

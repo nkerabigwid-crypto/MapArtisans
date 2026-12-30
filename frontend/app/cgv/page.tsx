@@ -57,12 +57,13 @@ export default function CgvPage() {
         MapArtisans est un service en ligne d&apos;assistance à la visibilité sur Google Maps
         pour les entreprises locales. Il envoie une demande d&apos;avis
         aux clients que l&apos;artisan indique avoir servis, mesure ses positions et lui adresse
-        un rapport hebdomadaire. Selon la formule, il prépare des publications que l&apos;artisan
-        met lui-même en ligne.
+        un rapport hebdomadaire. Selon la formule, il répond aux questions des clients par un
+        assistant virtuel et prépare des publications, mises en ligne après accord.
       </p>
       <p>
-        La lecture des avis et la réponse aux avis s&apos;ajouteront lorsque Google aura ouvert
-        l&apos;accès correspondant. Cette date ne dépend pas de l&apos;éditeur.
+        L&apos;éditeur lit les avis et publie les réponses lorsque le client l&apos;a ajouté comme
+        gestionnaire de sa fiche Google. Sinon, le client copie l&apos;avis dans son tableau de bord
+        et publie lui-même la réponse proposée.
       </p>
 
       <h2 className="legal-h2">2. Ce que le service ne garantit pas</h2>
@@ -74,6 +75,13 @@ export default function CgvPage() {
       <p>
         Le service s&apos;engage sur le travail effectué : demandes d&apos;avis envoyées,
         positions relevées, rapport envoyé. Pas sur le résultat obtenu.
+      </p>
+
+      <p>
+        L&apos;assistant virtuel répond automatiquement, à partir de ce que l&apos;entreprise lui a
+        appris et de son site. Il peut se tromper : ses réponses n&apos;engagent pas l&apos;éditeur,
+        et une demande de rendez-vous n&apos;est ferme qu&apos;une fois confirmée par
+        l&apos;entreprise. Il se présente toujours comme un assistant virtuel.
       </p>
 
       <h2 className="legal-h2">3. Formules et prix</h2>
@@ -141,9 +149,9 @@ export default function CgvPage() {
 
       <h2 className="legal-h2">7. Contenu généré</h2>
       <p>
-        Les réponses aux avis sont rédigées automatiquement. Un avis noté 4 ou 5 étoiles reçoit
-        sa réponse sans validation ; en dessous, <strong>rien n&apos;est publié sans votre
-        accord</strong>.
+        Les réponses aux avis sont rédigées automatiquement et vous sont envoyées par e-mail.
+        <strong>Aucune réponse ne part sans votre accord</strong>, que l&apos;avis soit bon ou
+        mauvais.
       </p>
       <p>
         Ces réponses sont publiées en votre nom et vous en restez responsable. Vous pouvez les

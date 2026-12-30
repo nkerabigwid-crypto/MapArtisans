@@ -8,7 +8,16 @@ interface ReviewModalProps {
   /** null quand aucune feuille n'est ouverte — le composant reste monté pour l'animation de sortie. */
   review: Review | null;
   onClose: () => void;
-  onPublish: (reviewId: string, text: string) => void;
+  /** `null` si tout va bien, sinon le message à montrer. */
+  onDecision: (
+    reviewId: string,
+    action: "accord" | "refus" | "publiee",
+    texte: string,
+  ) => Promise<string | null>;
+  /** Nous publions pour lui. Sinon il colle la réponse lui-même. */
+  geres: boolean;
+  /** Recherche Google de sa fiche, où il colle la réponse. */
+  lienFiche: string;
 }
 
 /**
@@ -21,7 +30,13 @@ interface ReviewModalProps {
  * VirtualKeyboardProvider garde le champ visible quand le clavier logiciel
  * s'ouvre : sans lui, le clavier recouvre le textarea sur un téléphone.
  */
-export default function ReviewModal({ review, onClose, onPublish }: ReviewModalProps) {
+export default function ReviewModal({
+  review,
+  onClose,
+  onDecision,
+  geres,
+  lienFiche,
+}: ReviewModalProps) {
   // `review` repasse à null dès la fermeture, mais la feuille doit rester
   // lisible le temps de glisser hors de l'écran : on conserve donc le dernier
   // avis affiché. Ajuster un état pendant le rendu est le motif React prévu
@@ -29,9 +44,18 @@ export default function ReviewModal({ review, onClose, onPublish }: ReviewModalP
   const [shown, setShown] = useState(review);
   const [draft, setDraft] = useState(review?.ai_reply_draft ?? "");
 
-  if (review && review.id !== shown?.id) {
+  const [copie, setCopie] = useState(false);
+  const [occupe, setOccupe] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  if (review && review !== shown) {
+    // Même avis, données rafraîchies : le texte en cours de frappe est gardé.
+    if (review.id !== shown?.id) {
+      setDraft(review.reply_text ?? review.ai_reply_draft);
+      setCopie(false);
+      setErreur(null);
+    }
     setShown(review);
-    setDraft(review.ai_reply_draft);
   }
 
   // Avant la toute première ouverture il n'y a rien à afficher ni à animer.
@@ -39,6 +63,23 @@ export default function ReviewModal({ review, onClose, onPublish }: ReviewModalP
   // nul comme « non contrôlé », et basculer ensuite vers une chaîne déclenche
   // l'avertissement React sur le passage non-contrôlé → contrôlé.
   if (!shown) return null;
+  const ouvert = shown.status === "needs_review" || shown.status === "no_reply";
+
+  async function decider(action: "accord" | "refus" | "publiee") {
+    setOccupe(true);
+    setErreur(await onDecision(shown!.id, action, draft));
+    setOccupe(false);
+  }
+
+  async function copier() {
+    try {
+      await navigator.clipboard.writeText(draft);
+      setCopie(true);
+      setErreur(null);
+    } catch {
+      setErreur("Copie impossible. Sélectionnez le texte et copiez-le.");
+    }
+  }
 
   return (
     <Drawer.Root
@@ -66,23 +107,74 @@ export default function ReviewModal({ review, onClose, onPublish }: ReviewModalP
                   </div>
                   <Drawer.Title className="modal-title">{shown.reviewer_name}</Drawer.Title>
                 </div>
-                <div className="modal-comment">{shown.comment}</div>
+                <div className="modal-comment">
+                  {shown.comment || "Une note, sans texte."}
+                </div>
                 <div>
                   <label className="modal-draft-label" htmlFor="reply-draft">
-                    Brouillon généré par l&apos;IA
+                    {shown.status === "published" ? "Votre réponse" : "Réponse proposée"}
                   </label>
                   <textarea
                     id="reply-draft"
                     value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
+                    readOnly={!ouvert}
+                    maxLength={4000}
+                    onChange={(e) => {
+                      setDraft(e.target.value);
+                      setCopie(false);
+                    }}
                   />
                 </div>
-                <div className="modal-actions">
-                  <Drawer.Close className="btn secondary">Annuler</Drawer.Close>
-                  <button className="btn" onClick={() => onPublish(shown.id, draft)}>
-                    Publier
-                  </button>
-                </div>
+                {!ouvert && (
+                  <p className="as-aide">
+                    {shown.status === "approved"
+                      ? "Vous avez dit OK. Nous la mettons en ligne."
+                      : "Cette réponse est en ligne."}
+                  </p>
+                )}
+                {ouvert && copie && (
+                  <p className="as-aide" role="status">
+                    Copiée. Ouvrez votre fiche, collez-la sous l&apos;avis, puis revenez ici.
+                  </p>
+                )}
+                {erreur && (
+                  <p className="ob-erreur" role="alert">
+                    {erreur}
+                  </p>
+                )}
+                {ouvert && (
+                  <div className="modal-actions">
+                    {copie ? (
+                      <>
+                        <a className="btn secondary" href={lienFiche} target="_blank" rel="noopener">
+                          Ouvrir ma fiche
+                        </a>
+                        <button className="btn" disabled={occupe} onClick={() => void decider("publiee")}>
+                          Je l&apos;ai publiée
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          className="btn secondary"
+                          disabled={occupe || shown.status === "no_reply"}
+                          onClick={() => void decider("refus")}
+                        >
+                          Ne pas répondre
+                        </button>
+                        {geres ? (
+                          <button className="btn" disabled={occupe} onClick={() => void decider("accord")}>
+                            OK, publiez-la
+                          </button>
+                        ) : (
+                          <button className="btn" onClick={() => void copier()}>
+                            Copier la réponse
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
               </Drawer.Content>
             </Drawer.Popup>
           </Drawer.Viewport>

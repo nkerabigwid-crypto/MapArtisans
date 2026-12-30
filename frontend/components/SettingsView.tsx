@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { Company, GoogleProfile, CompetitorFlag } from "@/lib/data";
+import type { Company, GoogleProfile, CompetitorFlag, EtatAssistant } from "@/lib/data";
 import { REASON_LABEL, formatPlanLabel, libelleStatutAbonnement } from "@/lib/data";
 
 interface SettingsViewProps {
@@ -13,6 +13,8 @@ interface SettingsViewProps {
   avisAutomatique: boolean;
   /** Google a-t-il ouvert son API à MapArtisans ? */
   googleDisponible: boolean;
+  assistant: EtatAssistant;
+  onOuvrirAssistant: () => void;
   flags: CompetitorFlag[];
 }
 
@@ -22,6 +24,8 @@ export default function SettingsView({
   profileId,
   avisAutomatique,
   googleDisponible,
+  assistant,
+  onOuvrirAssistant,
   flags,
 }: SettingsViewProps) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -91,6 +95,37 @@ export default function SettingsView({
             </label>
           </div>
         )}
+      </div>
+
+      <div className="section-label">Assistant virtuel</div>
+      <div className="card">
+        <div className="settings-row">
+          <div>
+            <div className="row-title">
+              {!assistant.inclus
+                ? "Inclus à partir d'Essentiel"
+                : assistant.actif
+                  ? "Il répond à vos clients"
+                  : "Il est éteint"}
+            </div>
+            <div className="row-sub">
+              {assistant.questionsOuvertes > 0
+                ? `${assistant.questionsOuvertes} question${assistant.questionsOuvertes > 1 ? "s" : ""} sans réponse`
+                : "Il répond aux questions de vos clients, jour et nuit, avec vos réponses."}
+            </div>
+          </div>
+          {assistant.inclus && profileId ? (
+            <button type="button" className="btn secondary" onClick={onOuvrirAssistant}>
+              Régler
+            </button>
+          ) : (
+            !assistant.inclus && (
+              <Link href="/abonnement" className="btn secondary">
+                Voir
+              </Link>
+            )
+          )}
+        </div>
       </div>
 
       {company.plan_id === "professionnel" && (

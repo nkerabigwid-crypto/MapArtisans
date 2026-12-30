@@ -3352,3 +3352,37 @@ a.btn { text-decoration: none; }
 button.lp-btn:not(.ghost) { border: 0; }
 .agenda-ajout summary::before { content: "+"; margin-right: 0.5rem; font-size: 1.3rem; line-height: 1; color: var(--accent); }
 .agenda-ajout[open] summary::before { content: "–"; }
+
+/* ---- Assistant : réglage et page partageable --------------------------- */
+.as-aide { font-size: var(--t-sm); color: var(--ink-soft); line-height: 1.5; margin: 0.25rem 0 0; }
+.as-boutons { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.7rem; }
+.as-boutons .btn { flex: 1 1 8rem; margin-top: 0; text-align: center; text-decoration: none; }
+.as-question + .as-question, .as-bloc { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem; }
+.as-question { margin-top: 0.8rem; }
+.as-question .field-label { display: block; margin-bottom: 0.4rem; }
+.as-reponse { resize: vertical; line-height: 1.5; }
+.as-idees { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.as-idees .pill { text-align: left; white-space: normal; }
+.as-connue { border-bottom: 1px solid var(--line); }
+.as-connue summary { padding: 0.75rem 0; font-weight: 600; cursor: pointer; }
+.as-connue form { padding-bottom: 1rem; }
+.as-connue + .as-bloc { border-top: 0; margin-top: 0; }
+.as-code {
+  display: block; margin: 0.7rem 0; padding: 0.7rem; border-radius: 0.6rem;
+  background: var(--card); font-size: var(--t-xs); overflow-wrap: anywhere; user-select: all;
+}
+.as-annonce { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin-bottom: 1rem; }
+.as-annonce p { margin: 0; line-height: 1.45; }
+.as-annonce .btn { margin-top: 0; flex-shrink: 0; }
+.assistant-page { height: 100dvh; max-width: 640px; margin: 0 auto; padding: 0.75rem; box-sizing: border-box; }
+.assistant-hote { height: 100%; }
+
+/* Avis : réponse écrite, OK du client, liste à publier. */
+.avis-etapes { margin: 0.8rem 0 0; padding-left: 1.2rem; line-height: 1.55; }
+.avis-etapes li + li { margin-top: 0.45rem; }
+.avis-carte { margin-bottom: 0.9rem; }
+.avis-reponse {
+  margin: 0.7rem 0 0; padding: 0.75rem 0.9rem; white-space: pre-wrap; line-height: 1.5;
+  border-left: 3px solid var(--accent); background: var(--bg, transparent);
+}
+.accord { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1.4rem; }

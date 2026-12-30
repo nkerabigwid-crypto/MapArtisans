@@ -111,7 +111,7 @@ describe("Ancrage SEO local : présent sur les avis positifs, absent sur les né
     // Le LIBELLE, pas l'identifiant technique : « Plombier », pas « plombier ».
     // Le modele recevait l'identifiant brut et ecrivait « notre taxi a repondu
     // a vos attentes ».
-    assert.match(system, /\(Plombier\)/);
+    assert.match(system, /\(plombier\)/);
     assert.match(system, /Lausanne/);
     // Vocabulaire du metier injecte : c'est ce qui evite qu'un chauffeur de
     // taxi recoive une reponse au vocabulaire d'artisan.

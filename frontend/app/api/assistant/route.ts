@@ -1,7 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getRepo } from "@/lib/server/repo";
 import { autoriserDemande, messageDeRefus } from "@/lib/server/assistant/access";
+import {
+  QUESTIONS_OUVERTES_MAX,
+  assistantOuvert,
+  hoteDeLaRequete,
+} from "@/lib/server/assistant/contexte";
 import { repondreAuVisiteur, type TourAssistant } from "@/lib/server/assistant/repondre";
+import { permisAujourdhui } from "@/lib/server/quotaJour";
 import { composeRendezVousSms, rendezVousFitsOneSegment } from "@/lib/server/sms/rendezVous";
 import { resolveSmsSender } from "@/lib/server/sms/twilio";
 import { autoriserEnvoi } from "@/lib/server/sms/quota";
@@ -24,6 +30,25 @@ export const runtime = "nodejs";
  * indiquerait qu'il suffit de falsifier l'en-tête, dire « quota atteint »
  * confirmerait qu'on a réussi à l'épuiser.
  */
+
+/**
+ * Plafonds PAR VISITEUR. Le quota par entreprise borne la dépense, pas la gêne :
+ * sans eux, une seule personne épuisait la journée de l'assistant, ou faisait
+ * partir un SMS à l'artisan à chaque fausse demande.
+ */
+const MESSAGES_PAR_VISITEUR = 60;
+/** SMS envoyés à l'artisan. La demande, elle, est toujours enregistrée. */
+const SMS_PAR_VISITEUR = 4;
+
+/** Redis en panne ne doit pas rendre l'assistant muet : le quota en base tient. */
+async function permis(cle: string, maximum: number): Promise<boolean> {
+  try {
+    return await permisAujourdhui(cle, maximum);
+  } catch (err) {
+    console.warn("[assistant] compteur par visiteur indisponible :", err);
+    return true;
+  }
+}
 
 /** CORS : le widget appelle depuis un autre domaine, la préflight est obligatoire. */
 function entetesCors(origine: string | null) {
@@ -61,13 +86,15 @@ export async function POST(request: NextRequest) {
   }
 
   const repo = getRepo();
-  const reglages = await repo.findAssistantSettings(widgetKey);
+  const ouvert = await assistantOuvert(repo, widgetKey);
+  const messagesAujourdhui = ouvert ? await repo.compterMessagesAssistant(ouvert.fiche.id) : 0;
 
-  const messagesAujourdhui = reglages
-    ? await repo.compterMessagesAssistant(reglages.googleProfileId)
-    : 0;
-
-  const verdict = autoriserDemande(reglages, { message, origine, messagesAujourdhui });
+  const verdict = autoriserDemande(ouvert?.reglages ?? null, {
+    message,
+    origine,
+    messagesAujourdhui,
+    hoteMapArtisans: hoteDeLaRequete(request),
+  });
   if (!verdict.ok) {
     /*
      * 200 et non 4xx : le widget affiche le message tel quel au visiteur. Un
@@ -81,12 +108,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const fiche = await repo.getProfileById(reglages!.googleProfileId);
-  const entreprise = fiche ? await repo.getCompanyForProfile(fiche.id) : null;
-  if (!fiche) {
+  const { reglages, fiche, entreprise } = ouvert!;
+  const visiteur = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "inconnu";
+  if (!(await permis(`assistant:${fiche.id}:${visiteur}`, MESSAGES_PAR_VISITEUR))) {
     return NextResponse.json(
-      { reponse: messageDeRefus("cle-inconnue") },
-      { status: 200, headers: entetesCors(null) },
+      { reponse: messageDeRefus("quota-atteint") },
+      { status: 200, headers: entetesCors(origine) },
     );
   }
 
@@ -105,20 +132,31 @@ export async function POST(request: NextRequest) {
     : [];
 
   try {
+    const faq = await repo.listerFaqAssistant(fiche.id);
     const resultat = await repondreAuVisiteur({
       contexte: {
         businessName: fiche.businessName,
         city: fiche.city,
-        tradeType: resolveTradeOrDefault(entreprise?.tradeType ?? "").value,
-        faqContext: reglages!.faqContext,
+        tradeType: resolveTradeOrDefault(entreprise.tradeType).value,
+        faqContext: reglages.faqContext,
+        siteTexte: reglages.siteTexte,
+        faq: faq.flatMap((f) => (f.reponse ? [{ question: f.question, reponse: f.reponse }] : [])),
       },
+      pays: entreprise.country,
       message,
       historique,
     });
 
+    if (resultat.questionOuverte) {
+      // Une question perdue n'est pas une panne : le visiteur a sa réponse.
+      await repo
+        .noterQuestionOuverte(fiche.id, resultat.questionOuverte, QUESTIONS_OUVERTES_MAX)
+        .catch((err) => console.error("[assistant] question non retenue :", err));
+    }
+
     if (resultat.rendezVous) {
       const rdv = resultat.rendezVous;
-      await repo.creerRendezVous({
+      const nouveau = await repo.creerRendezVous({
         profileId: fiche.id,
         clientName: rdv.clientName,
         clientPhone: rdv.clientPhone,
@@ -132,10 +170,12 @@ export async function POST(request: NextRequest) {
        * l'artisan le retrouve dans son tableau de bord ; l'inverse — notifier
        * sans enregistrer — perdrait la demande d'un client réel.
        */
-      const proprietaire = entreprise
-        ? await repo.findUserById(entreprise.userId)
-        : null;
-      if (proprietaire?.phoneNumber) {
+      const proprietaire = await repo.findUserById(entreprise.userId);
+      if (
+        nouveau &&
+        proprietaire?.phoneNumber &&
+        (await permis(`assistant-rdv:${fiche.id}:${visiteur}`, SMS_PAR_VISITEUR))
+      ) {
         const sms = composeRendezVousSms({
           clientName: rdv.clientName,
           clientPhone: rdv.clientPhone,
@@ -151,17 +191,15 @@ export async function POST(request: NextRequest) {
          * la notification, l'artisan retrouve la demande dans son tableau de
          * bord. On ne perd jamais un client réel.
          */
-        const envoyes = entreprise ? await repo.compterSmsDuMois(entreprise.id) : 0;
-        const quota = entreprise
-          ? autoriserEnvoi(entreprise.planId, envoyes, "rendez-vous")
-          : { ok: false };
+        const envoyes = await repo.compterSmsDuMois(entreprise.id);
+        const quota = autoriserEnvoi(entreprise.planId, envoyes, "rendez-vous");
 
         if (!quota.ok) {
           console.warn("[assistant] plafond SMS atteint, notification non envoyée");
         } else if (rendezVousFitsOneSegment(sms)) {
           try {
             await resolveSmsSender().send(proprietaire.phoneNumber, sms);
-            if (entreprise) await repo.incrementerSmsDuMois(entreprise.id);
+            await repo.incrementerSmsDuMois(entreprise.id);
           } catch (err) {
             console.error("[assistant] notification SMS échouée :", err);
           }

@@ -30,6 +30,10 @@ export interface AssistantSettings {
   widgetColor: string;
   dailyMessageLimit: number;
   isActive: boolean;
+  siteUrl: string | null;
+  siteTexte: string | null;
+  sitePages: number;
+  siteLuLe: Date | null;
 }
 
 export type RefusAssistant =
@@ -97,6 +101,11 @@ export interface DemandeAssistant {
   origine: string | null;
   /** Messages déjà consommés aujourd'hui par cette fiche. */
   messagesAujourdhui: number;
+  /**
+   * Nom d'hôte de MapArtisans. L'assistant a aussi sa propre page chez nous :
+   * beaucoup de commerces n'ont pas de site où coller une fenêtre.
+   */
+  hoteMapArtisans?: string | null;
 }
 
 /**
@@ -113,7 +122,9 @@ export function autoriserDemande(
   if (!reglages) return { ok: false, raison: "cle-inconnue" };
   if (!reglages.isActive) return { ok: false, raison: "assistant-desactive" };
 
-  if (!origineAutorisee(normaliserOrigine(demande.origine), reglages.allowedOrigins)) {
+  const origine = normaliserOrigine(demande.origine);
+  const chezNous = origine !== null && origine === demande.hoteMapArtisans;
+  if (!chezNous && !origineAutorisee(origine, reglages.allowedOrigins)) {
     return { ok: false, raison: "origine-refusee" };
   }
 

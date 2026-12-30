@@ -194,6 +194,8 @@ model GoogleProfile {
   aiAutoReply        Boolean  @default(true) @map("ai_auto_reply")
   /// Demande d'avis automatique aux clients servis (migration 031).
   autoReviewRequest  Boolean  @default(true) @map("auto_review_request")
+  /// Le client nous a ajoutés comme gestionnaire de sa fiche (migration 033).
+  gestionnaireDepuis DateTime? @map("gestionnaire_depuis") @db.Timestamptz(6)
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   company          Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -205,6 +207,7 @@ model GoogleProfile {
 
   @@index([companyId])
   assistantSetting AssistantSetting?
+  assistantFaq     AssistantFaq[]
   appointments     Appointment[]
   @@map("google_profiles")
 }
@@ -227,6 +230,10 @@ model Review {
   replyText       String?      @map("reply_text")
   status          ReviewStatus @default(pending)
   reviewDate      DateTime?    @map("review_date") @db.Timestamptz(6)
+  /// Accord du client avant publication (migration 033).
+  demandeLe       DateTime?    @map("demande_le") @db.Timestamptz(6)
+  accordLe        DateTime?    @map("accord_le") @db.Timestamptz(6)
+  refusLe         DateTime?    @map("refus_le") @db.Timestamptz(6)
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
   googleProfile GoogleProfile @relation(fields: [googleProfileId], references: [id], onDelete: Cascade)
@@ -361,16 +368,37 @@ model AssistantSetting {
   /// C'est la barriere principale contre l'usage de la cle par un tiers.
   allowedOrigins    String   @default("") @map("allowed_origins")
   faqContext        String?  @map("faq_context")
-  widgetColor       String   @default("#123f6d") @map("widget_color") @db.VarChar(7)
+  widgetColor       String   @default("#7c3aed") @map("widget_color") @db.VarChar(7)
   /// Plafond quotidien : borne la depense OpenAI par artisan.
   dailyMessageLimit Int      @default(200) @map("daily_message_limit")
   isActive          Boolean  @default(true) @map("is_active")
+  /// Texte public du site de l'entreprise, relu a sa demande (migration 032).
+  siteUrl           String?  @map("site_url") @db.VarChar(300)
+  siteTexte         String?  @map("site_texte")
+  sitePages         Int      @default(0) @map("site_pages")
+  siteLuLe          DateTime? @map("site_lu_le") @db.Timestamptz(6)
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   googleProfile GoogleProfile @relation(fields: [googleProfileId], references: [id], onDelete: Cascade)
 
   @@index([widgetKey])
   @@map("assistant_settings")
+}
+
+/// Questions-reponses de l'assistant (migration 032). `reponse` nulle : posee
+/// par un visiteur, a completer. L'unicite sur lower(question) vit en SQL.
+model AssistantFaq {
+  id              String   @id @default(uuid()) @db.Uuid
+  googleProfileId String   @map("google_profile_id") @db.Uuid
+  question        String   @db.VarChar(200)
+  reponse         String?
+  fois            Int      @default(1)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  googleProfile GoogleProfile @relation(fields: [googleProfileId], references: [id], onDelete: Cascade)
+
+  @@map("assistant_faq")
 }
 
 /// Demandes de rendez-vous captees par l'assistant (migration 016).

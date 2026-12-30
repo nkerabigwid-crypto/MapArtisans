@@ -242,6 +242,20 @@ export interface AssistantSettingsRecord {
   widgetColor: string;
   dailyMessageLimit: number;
   isActive: boolean;
+  /** Site relu pour l'assistant. `null` tant que rien n'a été lu. */
+  siteUrl: string | null;
+  siteTexte: string | null;
+  sitePages: number;
+  siteLuLe: Date | null;
+}
+
+/** Une question de client et la réponse de l'entreprise. */
+export interface FaqAssistantRecord {
+  id: string;
+  question: string;
+  /** `null` : posée par un visiteur, l'entreprise n'a pas encore répondu. */
+  reponse: string | null;
+  fois: number;
 }
 
 export interface FactureRecord {
@@ -342,6 +356,8 @@ export interface GoogleProfileRecord {
   directionsGenerated: number;
   /** Demande d'avis automatique après un rendez-vous honoré. Tout ou rien. */
   avisAutomatique: boolean;
+  /** Le client nous a ajoutés comme gestionnaire de sa fiche. `null` sinon. */
+  gestionnaireDepuis?: Date | null;
 }
 
 /** Ce qu'il faut pour composer le rapport SMS d'une fiche. */
@@ -379,8 +395,18 @@ export interface ReviewRecord {
   comment: string | null;
   aiReplyDraft: string | null;
   replyText: string | null;
+  /** `approved` = en ligne sur Google. L'accord du client, lui, est `accordLe`. */
   status: "pending" | "approved" | "failed";
+  /** E-mail « votre OK ? » envoyé au client. */
+  demandeLe?: Date | null;
+  /** Le client a dit OK à `aiReplyDraft`, qui ne bouge plus. */
+  accordLe?: Date | null;
+  /** Il préfère ne pas répondre à cet avis. */
+  refusLe?: Date | null;
 }
+
+/** Avis saisi à la main : Google ne nous a pas donné son identifiant. */
+export const PREFIXE_AVIS_SAISI = "manuel:";
 
 /** Ce qu'il faut savoir d'une fiche pour lui produire une vidéo. */
 export interface FichePourVideo {
@@ -488,6 +514,24 @@ export interface Repo {
    */
   saveReviewDraft(reviewId: string, draft: string): Promise<void>;
   markReviewFailed(reviewId: string): Promise<void>;
+  // --- Avis saisis à la main, tant que Google ne nous les donne pas.
+  /** `null` si le même avis (auteur, note, texte) est déjà enregistré. */
+  creerAvis(input: {
+    profileId: string;
+    reviewerName: string | null;
+    rating: 1 | 2 | 3 | 4 | 5;
+    comment: string | null;
+    draft: string;
+  }): Promise<ReviewRecord | null>;
+  noterDemandeAccord(reviewId: string): Promise<void>;
+  /**
+   * Le OK (avec le texte exact) ou le refus du client. `false` si l'accord est
+   * déjà donné ou la réponse déjà en ligne : un texte accepté ne change plus.
+   */
+  deciderReponse(reviewId: string, decision: { accord: boolean; texte?: string }): Promise<boolean>;
+  /** Avis en attente du client, ou acceptés et à publier. Tous clients confondus. */
+  listerAvisSuivis(limite?: number): Promise<ReviewRecord[]>;
+  majGestionnaire(profileId: string, actif: boolean): Promise<void>;
   // --- Liens magiques (connexion sans mot de passe).
   saveMagicLink(record: MagicLinkRecord): Promise<void>;
   /**
@@ -804,6 +848,37 @@ export interface Repo {
     isActive?: boolean;
   }): Promise<void>;
 
+  /** Garde le texte public du site de l'entreprise. Remplace le précédent. */
+  majSiteAssistant(input: {
+    profileId: string;
+    url: string;
+    texte: string;
+    pages: number;
+  }): Promise<void>;
+
+  /** Questions-réponses d'une fiche : celles à compléter d'abord, les plus posées en tête. */
+  listerFaqAssistant(profileId: string): Promise<FaqAssistantRecord[]>;
+
+  /**
+   * Écrit une réponse. Sans `id`, crée la question — ou complète celle qui
+   * existe déjà sous le même texte.
+   */
+  enregistrerFaqAssistant(input: {
+    profileId: string;
+    id?: string | null;
+    question: string;
+    reponse: string;
+  }): Promise<void>;
+
+  supprimerFaqAssistant(profileId: string, id: string): Promise<void>;
+
+  /**
+   * Note une question restée sans réponse. Déjà connue, elle compte une fois de
+   * plus. Au-delà de `max` questions en attente, les nouvelles sont ignorées :
+   * un plaisantin ne doit pas pouvoir remplir l'écran de l'artisan.
+   */
+  noterQuestionOuverte(profileId: string, question: string, max: number): Promise<void>;
+
   /** Messages déjà consommés aujourd'hui par cette fiche. */
   compterMessagesAssistant(profileId: string): Promise<number>;
 
@@ -832,7 +907,11 @@ export interface Repo {
     statut: "honored" | "canceled";
   }): Promise<void>;
 
-  /** Enregistre une demande de rendez-vous captée par l'assistant. */
+  /**
+   * Enregistre une demande de rendez-vous. `false` si la même — même numéro,
+   * même heure — attend déjà : l'assistant relit toute la conversation à chaque
+   * message et retrouve donc la demande plusieurs fois.
+   */
   creerRendezVous(input: {
     profileId: string;
     clientName: string;
@@ -840,7 +919,7 @@ export interface Repo {
     clientEmail?: string | null;
     requestedAt: Date;
     details?: string | null;
-  }): Promise<void>;
+  }): Promise<boolean>;
 
   /** Fiches à qui envoyer le rapport hebdomadaire, avec leurs chiffres. */
   listWeeklyStats(): Promise<WeeklyStatsRecord[]>;
@@ -882,6 +961,7 @@ const compteursFacture = new Map<number, number>();
 const sessionsFacturees = new Map<string, string>();
 const reglagesAssistant = new Map<string, AssistantSettingsRecord>();
 const usageAssistant = new Map<string, number>();
+const faqAssistant = new Map<string, FaqAssistantRecord & { profileId: string }>();
 const rendezVous = new Map<string, RendezVousRecord>();
 const posts = new Map<string, PostRecord>();
 const usageSms = new Map<string, number>();
@@ -1252,10 +1332,65 @@ export const memoryRepo: Repo = {
       .slice(0, limite);
   },
 
+  async creerAvis(input) {
+    await seed();
+    const deja = [...reviews.values()].some(
+      (r) =>
+        r.googleProfileId === input.profileId &&
+        r.rating === input.rating &&
+        r.reviewerName === input.reviewerName &&
+        r.comment === input.comment,
+    );
+    if (deja) return null;
+    const id = crypto.randomUUID();
+    const r: ReviewRecord = {
+      id,
+      googleProfileId: input.profileId,
+      googleReviewId: PREFIXE_AVIS_SAISI + id,
+      reviewerName: input.reviewerName,
+      rating: input.rating,
+      comment: input.comment,
+      aiReplyDraft: input.draft,
+      replyText: null,
+      status: "pending",
+    };
+    reviews.set(id, r);
+    return r;
+  },
+
+  async noterDemandeAccord(reviewId) {
+    const r = reviews.get(reviewId);
+    if (r) r.demandeLe = new Date();
+  },
+
+  async deciderReponse(reviewId, { accord, texte }) {
+    const r = reviews.get(reviewId);
+    if (!r || r.status === "approved" || r.accordLe) return false;
+    if (accord) {
+      r.aiReplyDraft = texte ?? r.aiReplyDraft;
+      r.accordLe = new Date();
+      r.refusLe = null;
+    } else {
+      r.refusLe = new Date();
+    }
+    return true;
+  },
+
+  async listerAvisSuivis(limite = 200) {
+    return [...reviews.values()]
+      .filter((r) => r.status !== "approved" && !r.refusLe && (r.demandeLe || r.accordLe))
+      .slice(0, limite);
+  },
+
+  async majGestionnaire(profileId, actif) {
+    const p = profiles.get(profileId);
+    if (p) p.gestionnaireDepuis = actif ? new Date() : null;
+  },
+
   async listPendingReviews(profileId) {
     await seed();
     return [...reviews.values()].filter(
-      (r) => r.googleProfileId === profileId && r.status === "pending",
+      (r) => r.googleProfileId === profileId && r.status === "pending" && !r.googleReviewId.startsWith(PREFIXE_AVIS_SAISI),
     );
   },
 
@@ -1885,6 +2020,10 @@ export const memoryRepo: Repo = {
       widgetColor: "#7c3aed",
       dailyMessageLimit: 200,
       isActive: false,
+      siteUrl: null,
+      siteTexte: null,
+      sitePages: 0,
+      siteLuLe: null,
     };
     reglagesAssistant.set(reglages.widgetKey, reglages);
     return reglages;
@@ -1912,6 +2051,61 @@ export const memoryRepo: Repo = {
     if (input.isActive !== undefined) r.isActive = input.isActive;
   },
 
+  async majSiteAssistant(input) {
+    await seed();
+    const r = [...reglagesAssistant.values()].find((x) => x.googleProfileId === input.profileId);
+    if (!r) throw new Error(`Réglages introuvables : ${input.profileId}`);
+    r.siteUrl = input.url;
+    r.siteTexte = input.texte;
+    r.sitePages = input.pages;
+    r.siteLuLe = new Date();
+  },
+
+  async listerFaqAssistant(profileId) {
+    await seed();
+    return [...faqAssistant.values()]
+      .filter((f) => f.profileId === profileId)
+      .sort(
+        (a, b) =>
+          Number(a.reponse !== null) - Number(b.reponse !== null) ||
+          (a.reponse === null ? b.fois - a.fois : 0),
+      )
+      .map(({ id, question, reponse, fois }) => ({ id, question, reponse, fois }));
+  },
+
+  async enregistrerFaqAssistant({ profileId, id, question, reponse }) {
+    await seed();
+    const existante = [...faqAssistant.values()].find(
+      (f) =>
+        f.profileId === profileId &&
+        (id ? f.id === id : f.question.toLowerCase() === question.toLowerCase()),
+    );
+    if (id && !existante) throw new Error(`Question introuvable : ${id}`);
+    if (existante) Object.assign(existante, { question, reponse });
+    else {
+      const nouvelle = { id: crypto.randomUUID(), profileId, question, reponse, fois: 1 };
+      faqAssistant.set(nouvelle.id, nouvelle);
+    }
+  },
+
+  async supprimerFaqAssistant(profileId, id) {
+    await seed();
+    if (faqAssistant.get(id)?.profileId === profileId) faqAssistant.delete(id);
+  },
+
+  async noterQuestionOuverte(profileId, question, max) {
+    await seed();
+    const siennes = [...faqAssistant.values()].filter((f) => f.profileId === profileId);
+    const connue = siennes.find((f) => f.question.toLowerCase() === question.toLowerCase());
+    if (connue) {
+      if (connue.reponse === null) connue.fois++;
+      return;
+    }
+    if (siennes.filter((f) => f.reponse === null).length >= max) return;
+    const id = crypto.randomUUID();
+    faqAssistant.set(id, { id, profileId, question, reponse: null, fois: 1 });
+  },
+
   async compterMessagesAssistant(profileId) {
     await seed();
     return usageAssistant.get(`${profileId}:${new Date().toISOString().slice(0, 10)}`) ?? 0;
@@ -1925,6 +2119,14 @@ export const memoryRepo: Repo = {
 
   async creerRendezVous(input) {
     await seed();
+    const deja = [...rendezVous.values()].some(
+      (x) =>
+        x.googleProfileId === input.profileId &&
+        x.clientPhone === input.clientPhone &&
+        x.status === "confirmed" &&
+        x.requestedAt.getTime() === input.requestedAt.getTime(),
+    );
+    if (deja) return false;
     const r: RendezVousRecord = {
       id: `rdv-${crypto.randomUUID()}`,
       googleProfileId: input.profileId,
@@ -1936,6 +2138,7 @@ export const memoryRepo: Repo = {
       status: "confirmed",
     };
     rendezVous.set(r.id, r);
+    return true;
   },
 
   async listerRendezVous(profileId, limite = 50) {
@@ -2067,6 +2270,7 @@ export function __resetRepo() {
   sessionsFacturees.clear();
   reglagesAssistant.clear();
   usageAssistant.clear();
+  faqAssistant.clear();
   rendezVous.clear();
   posts.clear();
   usageSms.clear();

@@ -292,6 +292,140 @@ export const QUESTIONS_PAR_METIER: Record<string, QuestionFrequente[]> = {
         "propose de la faire confirmer lors de la prise de rendez-vous.",
     },
   ],
+  restaurant: [
+    {
+      question: "Peut-on réserver une table ?",
+      reponse:
+        "Demande le jour, l'heure, le nombre de personnes, le nom et le numéro, puis transmets " +
+        "la demande. Précise que la table est réservée quand l'établissement le confirme.",
+    },
+    {
+      question: "Avez-vous des plats sans gluten ou végétariens ?",
+      reponse:
+        "Réponds seulement si la carte ou la base de connaissances le dit. Pour une ALLERGIE, " +
+        "ne garantis jamais l'absence d'un ingrédient : demande de le signaler à l'équipe avant " +
+        "de commander.",
+    },
+    {
+      question: "Quels sont vos horaires ?",
+      reponse:
+        "Donne ceux de la base de connaissances. S'ils n'y sont pas, dis-le et propose de " +
+        "transmettre la question.",
+    },
+  ],
+  boulangerie: [
+    {
+      question: "Peut-on commander un gâteau ?",
+      reponse:
+        "Demande l'occasion, le nombre de personnes, la date de retrait, le nom et le numéro, " +
+        "puis transmets. L'entreprise confirme si c'est possible pour cette date.",
+    },
+    {
+      question: "Vos produits contiennent-ils des allergènes ?",
+      reponse:
+        "Ne garantis jamais l'absence d'un allergène, même si le produit semble simple : les " +
+        "ateliers travaillent la farine, les œufs et les fruits à coque. Renvoie vers l'équipe.",
+    },
+  ],
+  hotel: [
+    {
+      question: "Avez-vous une chambre libre ?",
+      reponse:
+        "Tu ne vois pas les disponibilités. Demande les dates, le nombre de personnes, le nom et " +
+        "le numéro, puis transmets la demande.",
+    },
+    {
+      question: "À quelle heure peut-on arriver et partir ?",
+      reponse:
+        "Donne les heures de la base de connaissances. Sinon, demande l'heure prévue et transmets.",
+    },
+    {
+      question: "Y a-t-il un parking ? Acceptez-vous les animaux ?",
+      reponse:
+        "Réponds seulement si c'est écrit dans la base de connaissances. Sinon, transmets la question.",
+    },
+  ],
+  fleuriste: [
+    {
+      question: "Livrez-vous les bouquets ?",
+      reponse:
+        "Réponds selon la zone indiquée. Pour une livraison, demande la date, la commune, " +
+        "l'occasion, le nom et le numéro, puis transmets.",
+    },
+    {
+      question: "Comment garder mes fleurs plus longtemps ?",
+      reponse:
+        "Conseil général : recouper les tiges en biais, changer l'eau tous les deux jours, éviter " +
+        "le soleil direct, le radiateur et la corbeille de fruits.",
+    },
+  ],
+  nettoyage: [
+    {
+      question: "Faites-vous les nettoyages de fin de bail ?",
+      reponse:
+        "Demande la surface, l'état du logement, la commune et la date de l'état des lieux, puis " +
+        "transmets. Ne promets pas la garantie de reprise si elle n'est pas écrite.",
+    },
+    {
+      question: "Comment enlever une tache ?",
+      reponse:
+        "Conseil général : tamponner sans frotter, essayer d'abord sur un coin caché. Ne jamais " +
+        "mélanger de produits : l'eau de Javel et le vinaigre dégagent un gaz dangereux.",
+    },
+  ],
+  paysagiste: [
+    {
+      question: "Quand tailler une haie ?",
+      reponse:
+        "Conseil général : hors période de nidification des oiseaux, du printemps à la fin de " +
+        "l'été, et hors gel. Les règles varient selon la commune : l'entreprise confirme sur place.",
+    },
+    {
+      question: "Pouvez-vous entretenir mon jardin à l'année ?",
+      reponse:
+        "Demande la surface, la commune et les travaux souhaités, puis transmets pour une visite.",
+    },
+  ],
+  demenagement: [
+    {
+      question: "Comment obtenir un devis ?",
+      reponse:
+        "Demande l'adresse de départ et d'arrivée, les étages et ascenseurs, le nombre de pièces " +
+        "et la date, puis transmets. Ne donne aucun montant.",
+    },
+    {
+      question: "Fournissez-vous les cartons ?",
+      reponse:
+        "Réponds seulement si c'est écrit dans la base de connaissances. Sinon, transmets la question.",
+    },
+  ],
+  photographe: [
+    {
+      question: "Êtes-vous libre pour mon mariage ?",
+      reponse:
+        "Tu ne vois pas l'agenda. Demande la date, le lieu, la durée souhaitée, le nom et le " +
+        "numéro, puis transmets.",
+    },
+    {
+      question: "Quand recevrai-je mes photos ?",
+      reponse: "N'annonce aucun délai qui ne soit pas écrit. Sinon, l'entreprise le précise.",
+    },
+  ],
+  auto_ecole: [
+    {
+      question: "Comment commencer le permis ?",
+      reponse:
+        "En Suisse, l'ordre général est : cours de premiers secours, examen théorique, permis " +
+        "d'élève, cours de sensibilisation, leçons, examen pratique. Renvoie au service des " +
+        "automobiles du canton pour les conditions d'âge et les formulaires.",
+    },
+    {
+      question: "Combien de leçons faut-il ?",
+      reponse:
+        "Cela dépend de chaque élève : n'annonce pas de nombre. Propose une première leçon pour " +
+        "faire le point.",
+    },
+  ],
   autre: [],
 };
 

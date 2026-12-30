@@ -26,6 +26,7 @@ import type { Review, Company } from "@/lib/data";
 import type { DonneesTableauDeBord } from "@/lib/server/tableauDeBord";
 import AucuneFiche from "@/components/AucuneFiche";
 import AgendaView from "@/components/AgendaView";
+import AssistantView from "@/components/AssistantView";
 import BandeauEssai, { AccesFerme } from "@/components/BandeauEssai";
 import ListeClients from "@/components/ListeClients";
 import { TRADES } from "@/lib/trades";
@@ -93,7 +94,9 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
   // présentés comme des signalements réels.
   const competitorFlags: never[] = [];
   const [view, setView] = useState<ViewId>("home");
-  const [reviews, setReviews] = useState<Review[]>(donnees.reviews);
+  // Lus des données, pas recopiés dans un état : la réponse qui vient d'être
+  // écrite doit apparaître au rafraîchissement.
+  const reviews: Review[] = donnees.reviews;
   const [openReviewId, setOpenReviewId] = useState<string | null>(null);
   const [motCle, setMotCle] = useState<string | null>(null);
   // Lu du serveur à chaque rafraîchissement : une copie locale ne verrait pas le
@@ -186,13 +189,23 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
   }
   const openReview = reviews.find((r) => r.id === openReviewId) ?? null;
 
-  function handlePublish(reviewId: string, text: string) {
-    setReviews((prev) =>
-      prev.map((r) =>
-        r.id === reviewId ? { ...r, status: "published", reply_text: text } : r
-      )
-    );
+  async function handleDecision(
+    avisId: string,
+    action: "accord" | "refus" | "publiee",
+    texte: string,
+  ): Promise<string | null> {
+    const reponse = await fetch("/api/avis/reponse", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ficheId: donnees.profileId, avisId, action, texte }),
+    }).catch(() => null);
+    if (!reponse?.ok) {
+      const d = (await reponse?.json().catch(() => null)) as { error?: string } | null;
+      return d?.error ?? "Pas de connexion. Réessayez.";
+    }
     setOpenReviewId(null);
+    router.refresh();
+    return null;
   }
 
   return (
@@ -268,6 +281,8 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
                 motsClesMax={donnees.motsClesMax}
                 choisi={motCle}
                 onChoisir={setMotCle}
+                assistant={donnees.assistant}
+                onOuvrirAssistant={() => setView("assistant")}
               />
             </ViewGate>
           )}
@@ -280,6 +295,7 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
               rendezVous={rendezVous}
               profileId={donnees.profileId}
               inclus={company.plan_id === "professionnel"}
+              assistant={donnees.assistant.inclus}
               onAjoute={() => router.refresh()}
               onStatut={handleStatutRdv}
             />
@@ -291,8 +307,11 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
           <ViewGate skeleton={<ListSkeleton label="Avis" />} what="vos avis">
             <ReviewsView
               reviews={reviews}
-              onOpenReview={(r) => setOpenReviewId(r.id)}
-              googleConnecte={googleProfile?.google_connected ?? false}
+              profileId={donnees.profileId ?? ""}
+              onOpenReview={setOpenReviewId}
+              onChange={() => router.refresh()}
+              geres={donnees.avisGeres}
+              emailGestion={donnees.emailGestion}
             />
           </ViewGate>
         </main>
@@ -318,6 +337,17 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
           </ViewGate>
         </main>
       )}
+      {view === "assistant" && donnees.profileId && (
+        <main>
+          <ViewGate skeleton={<SettingsSkeleton />} what="votre assistant">
+            <AssistantView
+              profileId={donnees.profileId}
+              metier={company.trade_type}
+              onChange={() => router.refresh()}
+            />
+          </ViewGate>
+        </main>
+      )}
       {view === "settings" && (
         <main>
           <ViewGate skeleton={<SettingsSkeleton />} what="vos réglages">
@@ -327,6 +357,8 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
               profileId={donnees.profileId}
               avisAutomatique={donnees.avisAutomatique}
               googleDisponible={donnees.googleDisponible}
+              assistant={donnees.assistant}
+              onOuvrirAssistant={() => setView("assistant")}
               flags={competitorFlags}
             />
           </ViewGate>
@@ -345,7 +377,11 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
       <ReviewModal
         review={openReview}
         onClose={() => setOpenReviewId(null)}
-        onPublish={handlePublish}
+        onDecision={handleDecision}
+        geres={donnees.avisGeres}
+        lienFiche={`https://www.google.com/search?q=${encodeURIComponent(
+          `${googleProfile?.business_name ?? ""} ${googleProfile?.city ?? ""}`.trim(),
+        )}`}
       />
         </>
       )}

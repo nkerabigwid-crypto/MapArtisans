@@ -6,7 +6,8 @@
  */
 
 export type GeoPointStatus = "good" | "warn" | "bad";
-export type ReviewStatus = "published" | "needs_review";
+/** `approved` : le client a dit OK, la réponse attend d'être mise en ligne. */
+export type ReviewStatus = "published" | "needs_review" | "approved" | "no_reply";
 export type PostStatus = "published" | "scheduled" | "draft";
 export type FlagReason = "keyword_stuffing" | "duplicate" | "fake_address";
 
@@ -161,13 +162,12 @@ export const PLANS: Plan[] = [
       // C'est le geste qui fait vivre une fiche : le réserver au palier
       // intermédiaire priverait de résultats ceux qui en ont le plus besoin.
       "Vos clients servis reçoivent la demande d'avis par SMS, automatiquement",
+      // Déo, 30.12.2026 : possible sans l'accès automatique de Google. Le client
+      // nous ajoute comme gestionnaire, l'IA écrit, il dit OK, nous publions à la
+      // main. « Votre OK » vaut pour les bons avis comme pour les mauvais.
+      "Chaque avis reçoit sa réponse, bon ou mauvais : vous la lisez par e-mail, vous dites OK, nous la publions",
       "Suivi Geo-Grid : 1 mot-clé",
       "Rapport SMS chaque semaine",
-      // « Bientôt » et non une fonction livrée : lire un avis et y répondre
-      // demandent l'accord de Google, attendu mi-janvier 2027. Retirer la ligne
-      // cacherait ce que nous demandons à Google de nous ouvrir ; la présenter
-      // comme acquise vendrait ce qui ne marche pas encore.
-      "Bientôt : une réponse prête pour chaque avis, dès que Google nous ouvre l'accès",
     ],
     highlight: "Fini les avis oubliés : vous notez qui vous avez servi, le reste part tout seul.",
     recommended: false,
@@ -179,8 +179,13 @@ export const PLANS: Plan[] = [
     name: "Essentiel",
     amount: 99,
     audience:
-      "L'entreprise qui travaille sur plusieurs communes et veut savoir où on le trouve, et où on ne le trouve pas.",
+      "L'entreprise qui veut répondre à chaque client, même en plein travail, et savoir où on la trouve.",
     features: [
+      // Demandé par Déo le 30.12.2026. « Questions de vos clients » et non « tous
+      // les problèmes » : un assistant qui promet de tout savoir inventerait. Ce
+      // qu'il ignore, il le transmet — c'est la ligne suivante.
+      "Un assistant virtuel répond aux questions de vos clients, jour et nuit, sur votre site ou par un simple lien",
+      "Il retient tout : votre site, vos questions fréquentes, et chaque nouvelle réponse que vous lui donnez",
       // Formulation surveillée : ne jamais réintroduire l'idée d'un QR code
       // qui trierait les clients selon leur satisfaction. La conformité est
       // portée par `highlight`, où elle devient un argument plutôt qu'une
@@ -191,11 +196,7 @@ export const PLANS: Plan[] = [
       "Support prioritaire",
       "Tout ce que contient Basique",
     ],
-    // La promesse porte désormais sur la COUVERTURE : la demande d'avis est
-    // passée en Basique. Un artisan qui intervient sur cinq communes ne se
-    // classe pas pareil partout, et un seul mot-clé suivi le lui cache.
-    highlight:
-      "Cinq mots-clés suivis : vous voyez enfin les quartiers où vous n'apparaissez pas.",
+    highlight: "Un client pose sa question à 22 h : il a sa réponse, et peut vous laisser son numéro.",
     recommended: true,
     maxProfiles: 1,
     maxKeywords: 5,
@@ -233,7 +234,7 @@ export const PLANS: Plan[] = [
       // Demandé par Déo le 30.12.2026 : une secrétaire au téléphone, comme Marine
       // chez ValTransfer. Elle n'existe pas encore pour nos clients : tant qu'un
       // abonné ne peut pas s'en servir, elle n'est pas incluse.
-      "Bientôt : une secrétaire virtuelle répond à votre téléphone, note le rendez-vous et vous alerte par SMS",
+      "Bientôt : le même assistant répond aussi à votre téléphone, note le rendez-vous et vous alerte par SMS",
     ],
     highlight: "Vous travaillez, nous tenons votre vitrine en ligne.",
     recommended: false,
@@ -276,6 +277,19 @@ export function peutAjouterFiche(
   };
 }
 
+
+/** Ce que l'accueil et les réglages disent de l'assistant. */
+export interface EtatAssistant {
+  inclus: boolean;
+  actif: boolean;
+  /** Questions de clients qui attendent la réponse de l'entreprise. */
+  questionsOuvertes: number;
+}
+
+/** L'assistant du site commence avec Essentiel (demandé par Déo le 30.12.2026). */
+export function assistantInclus(planId: string): boolean {
+  return planId === "essentiel" || planId === "professionnel";
+}
 
 /**
  * Mots-clés suivis par formule. Une formule inconnue retombe sur le minimum :

@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getRepo } from "@/lib/server/repo";
-import { verifySession, sessionCookie } from "@/lib/server/session";
 import { normaliserOrigine } from "@/lib/server/assistant/access";
+import { accesProprietaire } from "@/lib/server/assistant/proprietaire";
+import type { AssistantSettingsRecord, Repo } from "@/lib/server/repo";
+import { SITE_URL } from "@/lib/site";
 
 export const runtime = "nodejs";
 
@@ -14,9 +15,6 @@ export const runtime = "nodejs";
  * propriétaire. La clé est publique par destination — elle vivra dans le HTML
  * d'un site — mais la donner à un tiers reviendrait à lui laisser consommer le
  * budget OpenAI de l'artisan tant qu'il déclare la bonne origine.
- *
- * Le filtre de propriété est dans la requête SQL, jamais ici : c'est la seule
- * façon qu'aucune route ne puisse l'oublier.
  */
 
 /** Au-delà, ce n'est plus un artisan qui déclare ses sites. */
@@ -25,47 +23,38 @@ const ORIGINES_MAX = 10;
 /** Taille de la base de connaissances saisie par l'artisan. */
 const FAQ_MAX = 4000;
 
-async function ficheDeLaRequete(request: NextRequest) {
-  const session = await verifySession(request.cookies.get(sessionCookie.name)?.value);
-  if (!session) return { erreur: NextResponse.json({ error: "Connectez-vous d'abord." }, { status: 401 }) };
-
-  const profileId = request.nextUrl.searchParams.get("ficheId");
-  if (!profileId) {
-    return { erreur: NextResponse.json({ error: "Fiche non précisée." }, { status: 400 }) };
-  }
-  return { userId: session.uid, profileId };
+async function etat(repo: Repo, r: AssistantSettingsRecord) {
+  return {
+    widgetKey: r.widgetKey,
+    allowedOrigins: r.allowedOrigins,
+    faqContext: r.faqContext,
+    isActive: r.isActive,
+    dailyMessageLimit: r.dailyMessageLimit,
+    messagesAujourdhui: await repo.compterMessagesAssistant(r.googleProfileId),
+    site: r.siteLuLe
+      ? {
+          url: r.siteUrl,
+          pages: r.sitePages,
+          caracteres: r.siteTexte?.length ?? 0,
+          luLe: r.siteLuLe.toISOString(),
+        }
+      : null,
+    faq: await repo.listerFaqAssistant(r.googleProfileId),
+    lien: `${SITE_URL}/assistant/${r.widgetKey}`,
+    script: `<script src="${SITE_URL}/assistant.js" data-cle="${r.widgetKey}" async></script>`,
+  };
 }
 
 export async function GET(request: NextRequest) {
-  const ctx = await ficheDeLaRequete(request);
-  if ("erreur" in ctx) return ctx.erreur;
-
-  const repo = getRepo();
-  const reglages = await repo.findAssistantSettingsForUser(ctx.userId, ctx.profileId);
-  if (!reglages) {
-    // Même réponse qu'une fiche appartenant à un autre : ne pas distinguer
-    // « inexistante » de « pas la vôtre » évite d'énumérer les fiches.
-    return NextResponse.json({ error: "Fiche introuvable." }, { status: 404 });
-  }
-
-  return NextResponse.json({
-    widgetKey: reglages.widgetKey,
-    allowedOrigins: reglages.allowedOrigins,
-    faqContext: reglages.faqContext,
-    isActive: reglages.isActive,
-    dailyMessageLimit: reglages.dailyMessageLimit,
-  });
+  const a = await accesProprietaire(request, request.nextUrl.searchParams.get("ficheId"));
+  if ("erreur" in a) return a.erreur;
+  return NextResponse.json(await etat(a.repo, a.reglages));
 }
 
 export async function PATCH(request: NextRequest) {
-  const ctx = await ficheDeLaRequete(request);
+  const ctx = await accesProprietaire(request, request.nextUrl.searchParams.get("ficheId"));
   if ("erreur" in ctx) return ctx.erreur;
-
-  const repo = getRepo();
-  const reglages = await repo.findAssistantSettingsForUser(ctx.userId, ctx.profileId);
-  if (!reglages) {
-    return NextResponse.json({ error: "Fiche introuvable." }, { status: 404 });
-  }
+  const { repo } = ctx;
 
   let corps: { allowedOrigins?: unknown; faqContext?: unknown; isActive?: unknown };
   try {
@@ -124,24 +113,12 @@ export async function PATCH(request: NextRequest) {
     if (typeof corps.isActive !== "boolean") {
       return NextResponse.json({ error: "Activation invalide." }, { status: 400 });
     }
-    // Activer sans domaine déclaré donnerait un assistant qui refuse tout :
-    // mieux vaut le dire que laisser l'artisan chercher.
-    const domaines = maj.allowedOrigins ?? reglages.allowedOrigins;
-    if (corps.isActive && domaines.length === 0) {
-      return NextResponse.json(
-        { error: "Déclarez d'abord le domaine de votre site." },
-        { status: 400 },
-      );
-    }
+    // Aucun domaine n'est exigé : l'assistant a sa propre page chez nous, que
+    // l'entreprise sans site partage par lien ou QR code.
     maj.isActive = corps.isActive;
   }
 
   await repo.majReglagesAssistant(maj);
   const apres = await repo.findAssistantSettingsForUser(ctx.userId, ctx.profileId);
-  return NextResponse.json({
-    widgetKey: apres!.widgetKey,
-    allowedOrigins: apres!.allowedOrigins,
-    faqContext: apres!.faqContext,
-    isActive: apres!.isActive,
-  });
+  return NextResponse.json(await etat(repo, apres!));
 }

@@ -1,7 +1,7 @@
 import GeoGridCard from "./GeoGridCard";
 import MotsCles from "./MotsCles";
 import { ordinalFr } from "@/lib/format";
-import type { SuiviMotCle } from "@/lib/data";
+import type { EtatAssistant, SuiviMotCle } from "@/lib/data";
 
 interface HomeViewProps {
   profileId: string;
@@ -10,6 +10,8 @@ interface HomeViewProps {
   /** Mot-clé affiché. Retombe sur le principal s'il n'est plus suivi. */
   choisi: string | null;
   onChoisir: (motCle: string) => void;
+  assistant: EtatAssistant;
+  onOuvrirAssistant: () => void;
 }
 
 function jour(iso: string): string {
@@ -41,12 +43,29 @@ export default function HomeView({
   motsClesMax,
   choisi,
   onChoisir,
+  assistant,
+  onOuvrirAssistant,
 }: HomeViewProps) {
   const actuel = suivi.find((s) => s.motCle === choisi) ?? suivi[0] ?? null;
   const dernier = actuel?.historique[0] ?? null;
 
   return (
     <section className="view" aria-label="Accueil">
+      {/* Seulement quand il y a quelque chose à faire : allumer l'assistant, ou
+          répondre à un client. Le reste du temps, il vit dans les réglages. */}
+      {assistant.inclus && (!assistant.actif || assistant.questionsOuvertes > 0) && (
+        <div className="card as-annonce">
+          <p>
+            {assistant.questionsOuvertes > 0
+              ? `${assistant.questionsOuvertes} question${assistant.questionsOuvertes > 1 ? "s" : ""} de clients attend${assistant.questionsOuvertes > 1 ? "ent" : ""} votre réponse.`
+              : "Votre assistant virtuel peut répondre à vos clients, jour et nuit."}
+          </p>
+          <button type="button" className="btn" onClick={onOuvrirAssistant}>
+            {assistant.questionsOuvertes > 0 ? "Répondre" : "Le préparer"}
+          </button>
+        </div>
+      )}
+
       <div className="section-label">Votre position sur Google Maps</div>
 
       {suivi.length > 1 && (
