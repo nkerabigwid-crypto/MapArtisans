@@ -139,11 +139,19 @@ export default function CgvPage() {
         les avis et réponses publiés y demeurent.
       </p>
       <p>
-        Avec la formule Professionnel, et dès le premier mois payé, l&apos;éditeur crée ou gère
-        votre fiche Google, votre page Facebook et votre compte Instagram, et y met en ligne une
-        publication par semaine. Vous lui donnez pour cela un accès de gestionnaire, jamais un
-        mot de passe, et rien n&apos;est publié sans votre accord. Ces comptes vous appartiennent.
-        La validation d&apos;une nouvelle fiche est faite par Google, qui peut vous demander une
+        Toutes les formules comprennent, une seule fois et dès le premier mois payé, la création
+        de votre fiche Google, ou sa mise à jour si elle existe déjà : catégorie, adresse ou zone
+        desservie, horaires, téléphone, site, services, description, et les photos que vous
+        fournissez.
+      </p>
+      <p>
+        Avec la formule Professionnel, et dès le premier mois payé, l&apos;éditeur gère votre
+        fiche toute l&apos;année, crée ou gère votre page Facebook et votre compte Instagram, et y
+        met en ligne une publication par semaine.
+      </p>
+      <p>
+        Vous donnez pour cela à l&apos;éditeur un accès de gestionnaire, jamais un mot de passe,
+        et rien n&apos;est publié sans votre accord. Ces comptes vous appartiennent. La validation d&apos;une nouvelle fiche est faite par Google, qui peut vous demander une
         vidéo ou un document et peut la refuser.
       </p>
 

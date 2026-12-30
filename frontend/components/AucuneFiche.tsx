@@ -26,8 +26,8 @@ export default function AucuneFiche({ companyName }: { companyName: string }) {
         <li>Votre QR code d&apos;avis est prêt à imprimer.</li>
       </ol>
       <p className="vide-note">
-        Vos 14 jours d&apos;essai commencent quand votre fiche est retrouvée. Pas de fiche Google,
-        ou introuvable ? Écrivez-nous à{" "}
+        Vos 14 jours d&apos;essai commencent quand votre fiche est retrouvée. Pas encore de fiche
+        Google ? Nous la créons dès le premier mois payé. Écrivez-nous à{" "}
         <a href="mailto:contact@mapartisans.com">contact@mapartisans.com</a>.
       </p>
     </div>

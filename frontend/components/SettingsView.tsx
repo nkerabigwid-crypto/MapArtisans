@@ -128,6 +128,29 @@ export default function SettingsView({
         </div>
       </div>
 
+      {company.plan_id !== "professionnel" && (
+        <>
+          <div className="section-label">Votre fiche, préparée par nous</div>
+          <div className="card">
+            <div className="settings-row">
+              <div>
+                <div className="row-title">Création ou mise à jour</div>
+                <div className="row-sub">
+                  Une fois, dès le premier mois payé. Vous restez propriétaire. Ne nous donnez
+                  jamais un mot de passe : vous nous ajoutez comme gestionnaire.
+                </div>
+              </div>
+              <a
+                className="btn secondary"
+                href={`mailto:contact@mapartisans.com?subject=${encodeURIComponent("Créer ou mettre à jour ma fiche Google")}`}
+              >
+                Demander
+              </a>
+            </div>
+          </div>
+        </>
+      )}
+
       {company.plan_id === "professionnel" && (
         <>
           <div className="section-label">Votre fiche et vos réseaux, gérés par nous</div>

@@ -166,9 +166,12 @@ export const FAQ_PUBLIQUE: SectionFaq[] = [
       {
         question: "Pouvez-vous gérer ma fiche Google et mes réseaux sociaux ?",
         reponse:
-          "<p>Oui, avec la formule Professionnel. Nous créons ce qui manque (fiche Google, page " +
-          "Facebook, compte Instagram) et nous y mettons en ligne une publication par semaine, " +
-          "après votre accord.</p>" +
+          "<p>Oui. Toutes les formules comprennent la création de votre fiche Google, ou sa mise à " +
+          "jour si elle existe déjà, une fois au départ, dès le premier mois payé. Google valide " +
+          "chaque nouvelle fiche et peut vous demander une vidéo.</p>" +
+          "<p>Avec la formule Professionnel, nous gérons votre fiche toute l'année, avec votre page " +
+          "Facebook et votre compte Instagram, et nous y mettons en ligne une publication par " +
+          "semaine, après votre accord.</p>" +
           "<p>Vous restez propriétaire de tout. Vous nous ajoutez comme gestionnaire et vous " +
           "pouvez nous retirer à tout moment. Nous ne demandons jamais vos mots de passe.</p>",
       },

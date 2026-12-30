@@ -309,6 +309,13 @@ describe("Ce que les formules promettent", () => {
     }
   });
 
+  test("la fiche est faite une fois dans Basique, toute l'année dans Professionnel", async () => {
+    const { PLANS } = await import("../../data.ts");
+    const ligne = (id) => PLANS.find((p) => p.id === id).features.find((f) => /fiche Google/.test(f));
+    assert.match(ligne("basique"), /^1 établissement : .*une fois au départ, dès le premier mois payé$/);
+    assert.match(ligne("professionnel"), /toute l'année.*dès le premier mois payé$/);
+  });
+
   test("l'e-mail de publication dit qu'elle n'est pas encore en ligne", async () => {
     const { composeEmailPublication } = await import("../publications/email.ts");
     const m = composeEmailPublication({ to: "a@exemple.test", businessName: "<b>X</b>", contenu: "Texte" });

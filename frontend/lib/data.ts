@@ -158,7 +158,11 @@ export const PLANS: Plan[] = [
     audience:
       "L'indépendant qui veut des avis après chaque client et être trouvé, sans y passer de temps.",
     features: [
-      "1 établissement",
+      // Déo, 30.12.2026 : création ou mise à jour de la fiche, UNE FOIS. C'est du
+      // travail à la main : sans « une fois », 49 CHF achèteraient des
+      // modifications toute l'année, ce que vend Professionnel. « Premier mois
+      // payé » : pas de fiche offerte à qui repart pendant l'essai.
+      "1 établissement : nous créons votre fiche Google, ou la mettons à jour, une fois au départ, dès le premier mois payé",
       // C'est le geste qui fait vivre une fiche : le réserver au palier
       // intermédiaire priverait de résultats ceux qui en ont le plus besoin.
       "Vos clients servis reçoivent la demande d'avis par SMS, automatiquement",
@@ -212,7 +216,7 @@ export const PLANS: Plan[] = [
       // comme gestionnaire, sans donner de mot de passe. « Dès le premier mois
       // payé » : créer une fiche et deux comptes pendant l'essai gratuit serait
       // du travail offert à qui repart au quatorzième jour.
-      "Nous créons et gérons votre fiche Google, votre page Facebook et votre compte Instagram, dès le premier mois payé",
+      "Nous gérons votre fiche Google toute l'année, et créons et gérons votre page Facebook et votre compte Instagram, dès le premier mois payé",
       "Votre agenda en ligne : tous vos rendez-vous sur votre téléphone, plus aucun oublié",
       "Rendez-vous terminé ? La demande d'avis part toute seule",
       // FORMULATION VOLONTAIREMENT PRUDENTE.
