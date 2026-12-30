@@ -41,6 +41,15 @@ export const TENUE_PAR_METIER: Record<string, string> = {
   coiffeur: "wearing a stylish black hairdresser's apron over a fitted shirt, salon scissors visible in the front pocket",
   barbier: "wearing a barber's waxed apron over a shirt, a comb visible in the chest pocket",
   institut_beaute: "wearing a soft white spa tunic, a calm and welcoming posture",
+  restaurant: "wearing a clean chef's jacket, a folded kitchen towel over the forearm",
+  boulangerie: "wearing a baker's white apron lightly dusted with flour",
+  hotel: "wearing a smart hotel receptionist's jacket with a small name badge",
+  fleuriste: "wearing a florist's green canvas apron, pruning shears in the front pocket",
+  nettoyage: "wearing a clean cleaning-company polo shirt with a company patch",
+  paysagiste: "wearing a gardener's work vest, work gloves tucked into the belt",
+  demenagement: "wearing a moving company's polo shirt with a company patch",
+  photographe: "wearing a dark casual shirt, a camera strap across the shoulder",
+  auto_ecole: "wearing a smart-casual polo shirt, a car key visible in one hand at waist height",
   autre: "wearing a simple crew-neck sweater",
 };
 

@@ -7,7 +7,7 @@ import Link from "next/link";
  * 3 jours » se lit d'un coup d'œil, « jour 4 sur 7 » demande un calcul.
  *
  * Il n'apparaît qu'à partir du dernier tiers. Affiché dès le premier jour, il
- * transformerait la semaine d'essai en compte à rebours anxieux, alors que
+ * transformerait l'essai en compte à rebours anxieux, alors que
  * c'est le moment où l'artisan doit découvrir le produit tranquillement.
  */
 export default function BandeauEssai({

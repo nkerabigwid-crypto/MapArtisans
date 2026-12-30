@@ -100,6 +100,8 @@ export interface Plan {
    * compte à 49 CHF peut gérer cinquante fiches et ne jamais payer davantage.
    */
   maxProfiles: number;
+  /** Mots-clés suivis par établissement. Chacun coûte un relevé par semaine. */
+  maxKeywords: number;
 }
 
 /**
@@ -135,12 +137,15 @@ export function decouperFonctions(features: readonly string[]): {
   titre: string;
   /** Les fonctions propres au palier, renvoi retiré. */
   restantes: string[];
+  /** Ce qui n'est pas encore livré : jamais dans la liste cochée. */
+  aVenir: string[];
 } {
   const renvoi = features.find((f) => RENVOI_PALIER.test(f));
   const precedent = renvoi?.match(RENVOI_PALIER)?.[1];
   return {
     titre: precedent ? `Tout ${precedent}, plus :` : "Ce qui est inclus",
-    restantes: features.filter((f) => f !== renvoi),
+    restantes: features.filter((f) => f !== renvoi && !f.startsWith("Bientôt")),
+    aVenir: features.filter((f) => f.startsWith("Bientôt")),
   };
 }
 
@@ -150,39 +155,32 @@ export const PLANS: Plan[] = [
     name: "Basique",
     amount: 49,
     audience:
-      "L'indépendant qui veut des avis après chaque chantier et être trouvé, sans y passer de temps.",
+      "L'indépendant qui veut des avis après chaque client et être trouvé, sans y passer de temps.",
     features: [
       "1 établissement",
-      "Chaque avis reçoit sa réponse, dans le vocabulaire de votre métier et de votre ville",
-      // Formulation précise : c'est la RÉPONSE qui attend, pas l'avis. « Rien
-      // n'est publié » se lisait comme « aucun avis n'est publié », soit
-      // exactement le filtrage que Google interdit — et que nous ne faisons
-      // pas. L'ambiguïté serait lue par un examinateur Google au moment du
-      // dossier d'accès à l'API.
-      "Avis mitigé ? Vous relisez notre réponse avant qu'elle ne parte",
-      // Descendu du palier Essentiel : demander un avis après chaque chantier
-      // est le geste qui fait vivre une fiche. Le réserver au palier
-      // intermédiaire privait de résultats ceux qui en ont le plus besoin —
-      // et un artisan sans avis n'a rien à quoi nos réponses puissent répondre.
-      "Chantier terminé ? Un bouton, et votre client reçoit la demande d'avis par SMS",
+      // C'est le geste qui fait vivre une fiche : le réserver au palier
+      // intermédiaire priverait de résultats ceux qui en ont le plus besoin.
+      "Vos clients servis reçoivent la demande d'avis par SMS, automatiquement",
       "Suivi Geo-Grid : 1 mot-clé",
       "Rapport SMS chaque semaine",
+      // « Bientôt » et non une fonction livrée : lire un avis et y répondre
+      // demandent l'accord de Google, attendu mi-janvier 2027. Retirer la ligne
+      // cacherait ce que nous demandons à Google de nous ouvrir ; la présenter
+      // comme acquise vendrait ce qui ne marche pas encore.
+      "Bientôt : une réponse prête pour chaque avis, dès que Google nous ouvre l'accès",
     ],
-    highlight: "Fini les avis oubliés : un geste après chaque chantier, et c'est tout.",
+    highlight: "Fini les avis oubliés : vous notez qui vous avez servi, le reste part tout seul.",
     recommended: false,
     maxProfiles: 1,
+    maxKeywords: 1,
   },
   {
     id: "essentiel",
     name: "Essentiel",
     amount: 99,
     audience:
-      "L'artisan qui veut des avis après chaque intervention, sans y penser, et suivre chaque quartier de près.",
+      "L'entreprise qui travaille sur plusieurs communes et veut savoir où on le trouve, et où on ne le trouve pas.",
     features: [
-      // La demande par SMS passe AVANT le QR code : le QR exige que l'artisan
-      // y pense devant un client déjà à moitié parti, le SMS s'envoie depuis
-      // la camionnette. C'est le levier le plus direct sur le nombre d'avis.
-      "Intervention terminée ? Un bouton, et votre client reçoit la demande d'avis par SMS",
       // Formulation surveillée : ne jamais réintroduire l'idée d'un QR code
       // qui trierait les clients selon leur satisfaction. La conformité est
       // portée par `highlight`, où elle devient un argument plutôt qu'une
@@ -200,22 +198,22 @@ export const PLANS: Plan[] = [
       "Cinq mots-clés suivis : vous voyez enfin les quartiers où vous n'apparaissez pas.",
     recommended: true,
     maxProfiles: 1,
+    maxKeywords: 5,
   },
   {
     id: "professionnel",
     name: "Professionnel",
     amount: 149,
     audience:
-      "L'artisan qui reçoit des demandes à toute heure et ne peut pas répondre au téléphone en intervention.",
+      "L'entreprise qui veut nous confier sa fiche Google et ses réseaux sociaux, et garder tous ses rendez-vous au même endroit.",
     features: [
-      "Un assistant répond à vos visiteurs pendant que vous êtes en intervention",
-      "Il note le rendez-vous et vous alerte par SMS",
-      // L'agenda a sa propre ligne, et pas une incise dans la précédente : le
-      // SMS PRÉVIENT, l'agenda CONSERVE. C'est le second qui règle le problème
-      // réel — un SMS perdu emportait le rendez-vous avec lui, et l'artisan
-      // revenait au carnet et aux oublis.
+      // Fait à la main par nous, sans l'accord de Google : le client nous ajoute
+      // comme gestionnaire, sans donner de mot de passe. « Dès le premier mois
+      // payé » : créer une fiche et deux comptes pendant l'essai gratuit serait
+      // du travail offert à qui repart au quatorzième jour.
+      "Nous créons et gérons votre fiche Google, votre page Facebook et votre compte Instagram, dès le premier mois payé",
       "Votre agenda en ligne : tous vos rendez-vous sur votre téléphone, plus aucun oublié",
-      "Il connaît les questions courantes de votre métier",
+      "Rendez-vous terminé ? La demande d'avis part toute seule",
       // FORMULATION VOLONTAIREMENT PRUDENTE.
       //
       // Google documente trois critères de classement local — pertinence,
@@ -228,12 +226,19 @@ export const PLANS: Plan[] = [
       // Ce que les publications font réellement : occuper la fiche. Entre deux
       // plombiers, l'un a une fiche vivante, l'autre est muet depuis deux ans.
       // C'est un argument de conversion, et il est réel.
-      "Des publications prêtes à relire pour garder votre fiche vivante",
+      // Un nombre, et pas « des publications » : une promesse sans quantité
+      // devient un désaccord au premier mois. L'accord du client précède toujours.
+      "Une publication par semaine : vous la relisez par e-mail ou WhatsApp, nous la mettons en ligne après votre accord",
       "Tout ce que contient Essentiel",
+      // Demandé par Déo le 30.12.2026 : une secrétaire au téléphone, comme Marine
+      // chez ValTransfer. Elle n'existe pas encore pour nos clients : tant qu'un
+      // abonné ne peut pas s'en servir, elle n'est pas incluse.
+      "Bientôt : une secrétaire virtuelle répond à votre téléphone, note le rendez-vous et vous alerte par SMS",
     ],
-    highlight: "Vous ne ratez plus une demande, et plus aucun rendez-vous ne se perd.",
+    highlight: "Vous travaillez, nous tenons votre vitrine en ligne.",
     recommended: false,
     maxProfiles: 1,
+    maxKeywords: 5,
   },
 ];
 
@@ -271,6 +276,23 @@ export function peutAjouterFiche(
   };
 }
 
+
+/**
+ * Mots-clés suivis par formule. Une formule inconnue retombe sur le minimum :
+ * chaque mot-clé déclenche un relevé par semaine.
+ */
+export function motsClesMax(planId: string): number {
+  return PLANS.find((p) => p.id === planId)?.maxKeywords ?? 1;
+}
+
+/** Un mot-clé suivi et ce que ses relevés ont mesuré. */
+export interface SuiviMotCle {
+  motCle: string;
+  /** `null` tant que le premier relevé n'a pas été fait. */
+  releve: { le: string; points: GeoPoint[] } | null;
+  /** Plus récent d'abord, le relevé affiché compris. */
+  historique: { le: string; visibles: number; total: number; meilleure: number | null }[];
+}
 
 export interface GoogleProfile {
   business_name: string;
@@ -434,6 +456,10 @@ export const googleProfile: GoogleProfile = {
 // Positions relevées point par point. Les couleurs ne sont plus stockées :
 // elles se déduisent de la position via getGridStatus(), pour que la règle
 // reste au même endroit que sa documentation.
+//
+// Aucune position au-delà de 10 : le relevé ne lit que les dix premiers résultats
+// (voir places.ts). L'exemple a longtemps montré une 14e et une 22e place que
+// l'artisan n'aurait jamais retrouvées dans son propre tableau.
 export const geoGrid: GeoGrid = {
   keyword: "Plombier Lyon 3",
   scan_date: "2026-08-21",
@@ -443,9 +469,9 @@ export const geoGrid: GeoGrid = {
     { label: "A3", area: "Villeurbanne", latitude: 45.7680, longitude: 4.8790, position: 7,    top_competitor_place_id: "ChIJ_demo_sos" },
     { label: "B1", area: "Guillotière",  latitude: 45.7530, longitude: 4.8420, position: 2,    top_competitor_place_id: "ChIJ_demo_rapide" },
     { label: "B2", area: "Montchat",     latitude: 45.7510, longitude: 4.8680, position: 3,    top_competitor_place_id: "ChIJ_demo_sos" },
-    { label: "B3", area: "Bron",         latitude: 45.7420, longitude: 4.9110, position: 14,   top_competitor_place_id: "ChIJ_demo_bron" },
+    { label: "B3", area: "Bron",         latitude: 45.7420, longitude: 4.9110, position: null, top_competitor_place_id: "ChIJ_demo_bron" },
     { label: "C1", area: "Jean Macé",    latitude: 45.7450, longitude: 4.8410, position: 6,    top_competitor_place_id: "ChIJ_demo_sos" },
-    { label: "C2", area: "Monplaisir",   latitude: 45.7390, longitude: 4.8720, position: 22,   top_competitor_place_id: "ChIJ_demo_allo" },
+    { label: "C2", area: "Monplaisir",   latitude: 45.7390, longitude: 4.8720, position: null, top_competitor_place_id: "ChIJ_demo_allo" },
     { label: "C3", area: "Vénissieux",   latitude: 45.7200, longitude: 4.8850, position: null, top_competitor_place_id: "ChIJ_demo_allo" },
   ],
 };

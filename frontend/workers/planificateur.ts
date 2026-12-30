@@ -10,6 +10,8 @@
 import { getRepo, type Repo } from "@/lib/server/repo";
 import { composeRappelEssai, rappelFitsOneSegment } from "@/lib/server/sms/finEssai";
 import { resolveSmsSender } from "@/lib/server/sms/twilio";
+import { envoyerAvisDus } from "@/lib/server/sms/avisAutomatique";
+import { preparerPublicationsHebdo } from "@/lib/server/publications/hebdo";
 import { enqueuePendingReviews } from "@/lib/server/queue/reviewQueue";
 import { enqueueWeeklyReports } from "@/lib/server/queue/reportQueue";
 import { enqueueDueVideoPosts } from "@/lib/server/queue/videoQueue";
@@ -93,6 +95,11 @@ async function releverPositions(repo: Repo): Promise<void> {
         { placeId: k.placeId, latitude: k.latitude, longitude: k.longitude, pays: k.pays },
         k.motCle,
       );
+      // Un point non servi compte comme « absent ». Enregistrer un relevé à
+      // moitié vide annoncerait à l'artisan une chute qui n'a pas eu lieu.
+      if (echecs * 2 >= points.length && echecs > 0) {
+        throw new Error(`${echecs} point(s) sur ${points.length} non servis par Google`);
+      }
       await repo.enregistrerReleve({
         googleProfileId: k.googleProfileId,
         motCle: k.motCle,
@@ -135,6 +142,20 @@ async function tick() {
 
     await envoyerRappelsEssai(repo);
 
+    /*
+     * Demandes d'avis promises pour cette heure-ci. Avant les relevés, qui sont
+     * longs. Isolées dans leur propre filet : une colonne manquante ou Twilio en
+     * panne ne doit pas priver les artisans de leur relevé de la semaine.
+     */
+    try {
+      const { envoyes, ecartes } = await envoyerAvisDus(repo);
+      if (envoyes + ecartes > 0) {
+        console.log(`[planificateur] demandes d'avis : ${envoyes} parties, ${ecartes} écartées`);
+      }
+    } catch (erreur) {
+      console.error("[planificateur] demandes d'avis en échec :", erreur);
+    }
+
     // Après les avis et les rappels : ceux-ci sont rapides et attendus, le
     // relevé est long et personne ne l'attend devant un écran.
     await releverPositions(repo);
@@ -148,6 +169,17 @@ async function tick() {
       if (rapports > 0) {
         console.log(`[planificateur] ${rapports} rapports hebdomadaires mis en file`);
       }
+    }
+
+    try {
+      const { preparees, envoyees } = await preparerPublicationsHebdo(repo);
+      if (preparees > 0) {
+        console.log(
+          `[planificateur] publications : ${preparees} préparées, ${envoyees} envoyées par e-mail`,
+        );
+      }
+    } catch (erreur) {
+      console.error("[planificateur] publications en échec :", erreur);
     }
 
     /*

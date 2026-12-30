@@ -47,6 +47,9 @@ export const QUOTA_PAR_JOUR = 5;
 export interface DemandeAudit {
   nom: string;
   ville: string;
+  /** Le métier, comme le dirait un client : « plombier », « taxi ». */
+  metier?: string;
+  /** Recherche complète. Prime sur `metier` : anciens liens d'audit. */
   motCle?: string;
   pays?: string;
 }
@@ -89,7 +92,11 @@ export function cleCache(d: DemandeAudit, motCle: string): string {
  * audit sans intérêt.
  */
 export function motCleParDefaut(d: DemandeAudit): string {
-  return d.motCle?.trim() || `${d.nom.trim().split(/\s+/)[0]} ${d.ville.trim()}`;
+  if (d.motCle?.trim()) return d.motCle.trim();
+  // Le premier mot du nom ne reste que pour les liens sans métier : « SOS Genève »
+  // n'est la recherche de personne.
+  const debut = d.metier?.trim() || d.nom.trim().split(/\s+/)[0];
+  return `${debut} ${d.ville.trim()}`;
 }
 
 export interface DependancesAudit {
@@ -135,6 +142,12 @@ export async function auditPublic(
     },
     motCle,
   );
+
+  // Un point non servi par Google s'affiche « introuvable ». À partir de la
+  // moitié, l'audit annoncerait une absence que nous n'avons pas mesurée.
+  if (releve.echecs * 2 >= releve.points.length && releve.echecs > 0) {
+    throw new Error(`Relevé incomplet : ${releve.echecs} point(s) non servi(s) par Google`);
+  }
 
   const resultat: ResultatAudit = {
     etablissement,

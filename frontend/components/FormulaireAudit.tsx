@@ -24,10 +24,12 @@ import Logo from "@/components/Logo";
 export default function FormulaireAudit({
   nom = "",
   ville = "",
+  metier = "",
   erreur,
 }: {
   nom?: string;
   ville?: string;
+  metier?: string;
   erreur?: string;
 }) {
   return (
@@ -37,7 +39,8 @@ export default function FormulaireAudit({
           <div className="audit-eyebrow">Audit de visibilité Google Maps</div>
           <h1 className="audit-title">Où vous trouve-t-on, quartier par quartier ?</h1>
           <div className="audit-sub">
-            Entrez le nom de votre entreprise. Le relevé est fait en direct sur Google.
+            Gratuit, sans compte. Position mesurée en direct sur Google, puis trois questions
+            posées à l&apos;IA.
           </div>
         </div>
         <Logo taille={1.6} />
@@ -75,13 +78,19 @@ export default function FormulaireAudit({
         </div>
 
         <div className="audit-form-ligne">
-          <label htmlFor="motcle">
-            Ce que tapent vos clients <span className="audit-ref">(facultatif)</span>
-          </label>
-          <input id="motcle" name="motcle" placeholder="plombier genève" />
-          {/* Le mot-clé importe plus que le nom : personne ne cherche une
+          <label htmlFor="metier">Votre métier</label>
+          <input
+            id="metier"
+            name="metier"
+            required
+            maxLength={50}
+            defaultValue={metier}
+            placeholder="plombier"
+          />
+          {/* Le métier importe plus que le nom : personne ne cherche une
               entreprise par sa raison sociale, on cherche un métier près de
-              chez soi. Laissé vide, il est déduit du métier et de la ville. */}
+              chez soi. Il était facultatif, et l'audit cherchait alors le
+              premier mot du nom. */}
         </div>
 
         <button type="submit" className="lp-btn">

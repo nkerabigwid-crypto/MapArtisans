@@ -3311,3 +3311,44 @@ a.btn { text-decoration: none; }
 }
 
 .admin-acces:hover { background: var(--accent); }
+
+/* --- Fiche retrouvée par nom et ville ------------------------------------- */
+.fiche-chercher { width: 100%; }
+.fiche-question { font-size: var(--t-sm); color: var(--ink-soft); }
+.fiche-nom { font-size: var(--t-lg, 1.35rem); font-weight: 700; color: var(--ink); margin-top: 0.2rem; }
+.fiche-adresse { font-size: var(--t-sm); color: var(--ink-soft); }
+.fiche-motcle { margin: 1.2rem 0 0; }
+.vide-suite { margin-top: var(--s-5); }
+
+/* --- Position mesurée ------------------------------------------------------ */
+.rank-evolution { margin: 0.5rem 0 0; font-size: var(--t-sm); color: var(--ink-soft); }
+.historique summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: var(--t-sm); font-weight: 600; }
+.historique-table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
+.historique-table th { text-align: left; font-weight: 600; color: var(--ink-soft); padding: 0.4rem 0; }
+.historique-table td { border-top: 1px solid var(--line); padding: 0.5rem 0; }
+.motcle-form { margin-top: 0.8rem; }
+.motcle-ligne { display: flex; gap: 0.6rem; }
+.motcle-ligne .field-control { flex: 1; min-width: 0; }
+.motcle-ligne .btn { margin-top: 0; flex-shrink: 0; }
+
+/* --- Clients servis et publications --------------------------------------- */
+.da-clients { min-height: 7rem; resize: vertical; line-height: 1.5; }
+.post-texte { white-space: pre-wrap; }
+/* Deux colonnes sur téléphone : quatre boutons sur une ligne tomberaient sous
+   la largeur d'un pouce. */
+.post-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.7rem; }
+.post-actions .btn { margin-top: 0; text-align: center; text-decoration: none; }
+
+/* --- Audit : formule conseillée ------------------------------------------- */
+.audit-card--conseil { border: 2px solid var(--accent); background: var(--accent-wash); }
+.audit-card-prix { font-size: 1.25rem; }
+
+.agenda-ajout { margin: var(--s-3) 0; }
+.agenda-ajout summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+
+/* Pas encore livré : jamais sous une coche verte. */
+.plan-bientot { margin: var(--s-3) 0 0; font-size: 0.86rem; line-height: 1.45; color: var(--ink-soft); font-style: italic; }
+/* Un <button> garde le contour gris du navigateur, un <a> non. */
+button.lp-btn:not(.ghost) { border: 0; }
+.agenda-ajout summary::before { content: "+"; margin-right: 0.5rem; font-size: 1.3rem; line-height: 1; color: var(--accent); }
+.agenda-ajout[open] summary::before { content: "–"; }

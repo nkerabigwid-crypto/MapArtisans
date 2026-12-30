@@ -38,7 +38,7 @@ const MESSAGES: Record<string, { ton: "bon" | "info" | "alerte"; titre: string; 
     ton: "info",
     titre: "Connexion Google bientôt disponible",
     corps:
-      "Le rattachement automatique de fiche n'est pas encore ouvert. Vos avis restent gérés normalement en attendant.",
+      "Google n'a pas encore ouvert son accès à notre application. Retrouvez votre fiche par son nom et sa ville : la position, le QR code et les demandes d'avis fonctionnent sans cette connexion.",
   },
   echec: {
     ton: "alerte",

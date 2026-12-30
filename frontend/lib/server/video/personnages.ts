@@ -30,6 +30,8 @@ import { TRADES } from "@/lib/trades";
  * Le stockage devient un cache, pas une source de vérité.
  */
 
+const NEUTRES = ["01.png", "02.png", "03.png", "04.png", "05.png", "06.png"] as const;
+
 /**
  * Les fichiers de public/personnages/, par métier. Ajouter en fin de chaque
  * liste seulement : insérer au milieu redistribuerait les visages de tous les
@@ -61,7 +63,18 @@ export const PERSONNAGES: Record<string, readonly string[]> = {
   // Les six fichiers hérités de l'ancienne bibliothèque unique — générés avant
   // le passage au découpage par métier, réaffectés à « Autre » plutôt que
   // regénérés en double.
-  autre: ["01.png", "02.png", "03.png", "04.png", "05.png", "06.png"],
+  autre: NEUTRES,
+  // Métiers ajoutés le 30 décembre 2026, sans tenue dessinée pour l'instant : un
+  // personnage neutre vaut mieux qu'un plombier dans une boulangerie.
+  restaurant: NEUTRES,
+  boulangerie: NEUTRES,
+  hotel: NEUTRES,
+  fleuriste: NEUTRES,
+  nettoyage: NEUTRES,
+  paysagiste: NEUTRES,
+  demenagement: NEUTRES,
+  photographe: NEUTRES,
+  auto_ecole: NEUTRES,
 };
 
 export type Personnage = string;

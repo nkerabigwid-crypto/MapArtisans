@@ -1,10 +1,13 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import Logo from "@/components/Logo";
-import { getGridStatus } from "@/lib/data";
+import { PLANS, getGridStatus, type PlanId } from "@/lib/data";
+import { conseillerFormule, noteVisibilite } from "@/lib/conseilFormule";
 import { auditPublic, QuotaAuditDepasse } from "@/lib/server/tracking/audit";
 import { EtablissementIntrouvable } from "@/lib/server/tracking/resoudre";
+import { mesurerVisibiliteIa, nettoyerSaisie } from "@/lib/server/tracking/visibiliteIa";
 import FormulaireAudit from "@/components/FormulaireAudit";
 
 /** node:crypto et Redis : cette page fait un vrai relevé côté serveur. */
@@ -44,6 +47,68 @@ const STATUS_TEXT: Record<string, string> = {
   bad: "Hors radar",
 };
 
+/** Ce que chaque formule change, en une phrase lisible à l'impression. */
+const POUR_QUI: Record<PlanId, string> = {
+  basique:
+    "Vos clients servis reçoivent la demande d'avis tout seuls. Une recherche suivie, un SMS chaque semaine.",
+  essentiel:
+    "Tout Basique, plus cinq recherches suivies, un an d'historique et le QR code pour vos factures et votre véhicule.",
+  professionnel:
+    "Tout Essentiel, plus votre fiche Google et vos réseaux sociaux gérés par nous, et l'agenda en ligne.",
+};
+
+/**
+ * Réponse de l'IA, chargée APRÈS le reste.
+ *
+ * Trois recherches prennent une demi-minute. Suspense laisse lire la position
+ * tout de suite au lieu de faire attendre devant une page blanche.
+ */
+async function SectionIa(demande: {
+  placeId: string;
+  nom: string;
+  metier: string;
+  ville: string;
+}) {
+  const r = await mesurerVisibiliteIa(demande);
+  if (!r.mesure) {
+    return (
+      <p className="audit-lede">
+        {r.raison === "nom-generique"
+          ? "Non mesuré : le nom de votre entreprise ne contient que votre métier et votre ville. Impossible de savoir si l'IA parle de vous ou du métier en général."
+          : "Non mesuré aujourd'hui. Relancez l'audit demain : le reste de cette page est à jour."}
+      </p>
+    );
+  }
+  return (
+    <>
+      <p className="audit-lede">
+        Citée <b>{r.citations} fois sur {r.reponses.length}</b>. Nous avons posé ces questions à
+        l&apos;IA d&apos;OpenAI, l&apos;éditeur de ChatGPT, comme le ferait un client.
+      </p>
+      <table className="audit-table">
+        <thead>
+          <tr>
+            <th>Question posée</th>
+            <th>Êtes-vous cité ?</th>
+          </tr>
+        </thead>
+        <tbody>
+          {r.reponses.map((x) => (
+            <tr key={x.question}>
+              <td>{x.question}</td>
+              <td className={`audit-pos ${x.cite ? "top3" : "bad"}`}>{x.cite ? "oui" : "non"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="audit-legal">
+        L&apos;IA ne répond pas deux fois la même chose : ce test donne une tendance, pas un
+        classement.
+      </p>
+    </>
+  );
+}
+
 /**
  * Deux usages, une seule page.
  *
@@ -67,6 +132,7 @@ export default async function AuditPage({
   };
   const nom = lire("nom");
   const ville = lire("ville");
+  const metier = nettoyerSaisie(lire("metier"));
 
   if (!nom || !ville) return <FormulaireAudit />;
 
@@ -79,7 +145,13 @@ export default async function AuditPage({
   let releve;
   try {
     releve = await auditPublic(
-      { nom, ville, motCle: lire("motcle") || undefined, pays: lire("pays") || undefined },
+      {
+        nom,
+        ville,
+        metier: metier || undefined,
+        motCle: lire("motcle") || undefined,
+        pays: lire("pays") || undefined,
+      },
       empreinte,
     );
   } catch (erreur) {
@@ -92,6 +164,7 @@ export default async function AuditPage({
       <FormulaireAudit
         nom={nom}
         ville={ville}
+        metier={metier}
         erreur={
           attendue
             ? (erreur as Error).message
@@ -117,6 +190,9 @@ export default async function AuditPage({
   const absents = points.filter((p) => p.status === "bad").length;
   const trouves = points.filter((p) => p.position !== null);
   const meilleure = trouves.length ? Math.min(...trouves.map((p) => p.position as number)) : null;
+
+  const note = noteVisibilite(points.map((p) => p.position));
+  const conseil = conseillerFormule(visibles, points.length);
 
   const aujourdhui = new Date().toLocaleDateString("fr-CH", {
     day: "numeric",
@@ -149,16 +225,19 @@ export default async function AuditPage({
 
       <section className="audit-verdict">
         <div className="audit-verdict-n">
-          {visibles} / {points.length}
+          {note} / 100
         </div>
         <div className="audit-verdict-t">
-          points de votre zone où vous apparaissez dans le top 3
+          votre note de visibilité : {visibles} secteurs sur {points.length} dans le top 3
         </div>
         <p className="audit-verdict-d">
           Google n&apos;affiche que trois fiches avant qu&apos;un utilisateur doive appuyer sur
           « Plus de résultats ». Sur les {points.length} points relevés autour de votre adresse,
-          vous y êtes {visibles} fois. Les {masques + absents} autres sont des recherches où un
-          concurrent reçoit l&apos;appel à votre place.
+          vous y êtes {visibles} fois.
+        </p>
+        <p className="audit-legal">
+          Calcul de la note : 100 points par secteur où vous êtes 1er, 80 si vous êtes 2e ou 3e,
+          40 de la 4e à la 10e place, 0 au-delà. La note est la moyenne.
         </p>
       </section>
 
@@ -240,33 +319,53 @@ export default async function AuditPage({
       </section>
 
       <section className="audit-block">
-        <h2 className="audit-h2">Ce que MapArtisans fait ensuite</h2>
-        <ol className="audit-steps">
-          <li>
-            <b>Réponses aux avis.</b> Chaque nouvel avis reçoit une réponse rédigée par l&apos;IA,
-            ancrée dans votre métier et votre localité, publiée sur votre fiche.
-          </li>
-          <li>
-            <b>Posts locaux.</b> Des publications régulières sur les secteurs où vous êtes
-            faible, pour renforcer le signal de proximité.
-          </li>
-          <li>
-            <b>Relevé hebdomadaire.</b> Cette carte est refaite chaque semaine. Vous recevez
-            l&apos;évolution par SMS, sans avoir à consulter quoi que ce soit.
-          </li>
-        </ol>
+        <h2 className="audit-h2">Et l&apos;IA, parle-t-elle de vous ?</h2>
+        <Suspense
+          fallback={
+            <p className="audit-lede" role="status">
+              Nous posons trois questions à l&apos;IA. Réponse dans une trentaine de secondes…
+            </p>
+          }
+        >
+          <SectionIa
+            placeId={releve.etablissement.placeId}
+            nom={releve.etablissement.nom}
+            metier={metier || releve.motCle}
+            ville={ville}
+          />
+        </Suspense>
+      </section>
+
+      <section className="audit-block">
+        <h2 className="audit-h2">La formule que nous vous conseillons</h2>
+        <p className="audit-lede">{conseil.pourquoi}</p>
+        <div className="audit-cards">
+          {PLANS.map((p) => (
+            <div
+              key={p.id}
+              className={`audit-card${p.id === conseil.id ? " audit-card--conseil" : ""}`}
+            >
+              <div className="audit-card-t">
+                {p.name}
+                {p.id === conseil.id && " · conseillée pour vous"}
+              </div>
+              <div className="audit-card-n audit-card-prix">{p.amount} CHF / mois</div>
+              <p>{POUR_QUI[p.id]}</p>
+            </div>
+          ))}
+        </div>
         <p className="audit-legal">
-          MapArtisans agit chaque semaine sur ce qui fait bouger votre position : avis,
-          publications, mesure du résultat. Seul Google décide du classement final — un point
-          connu avant de commencer, pas une réserve de dernière minute.
+          Seul Google décide du classement : aucune formule ne garantit une place. Nous agissons
+          sur ce qui dépend de vous, les avis et une fiche vivante, et nous mesurons le résultat
+          chaque semaine.
         </p>
       </section>
 
       <section className="audit-cta">
-        <h2 className="audit-h2">Lancez-vous sans attendre</h2>
+        <h2 className="audit-h2">Essayez pendant 14 jours</h2>
         <p>
-          Le compte se crée en moins de deux minutes. Le suivi de position démarre
-          immédiatement.
+          Le compte se crée en deux minutes, sans carte bancaire. Votre fiche se retrouve par son
+          nom et sa ville.
         </p>
         <Link
           href={`/onboarding?entreprise=${encodeURIComponent(releve.etablissement.nom)}`}

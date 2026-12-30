@@ -74,6 +74,20 @@ export function googleConfigure(env: NodeJS.ProcessEnv = process.env): boolean {
   );
 }
 
+/**
+ * Google a-t-il OUVERT son API à notre projet ?
+ *
+ * Des identifiants présents ne suffisent pas : tant que la demande d'accès n'est
+ * pas acceptée, le quota vaut zéro. Le consentement se passe bien, puis tout
+ * échoue au retour — le client conclut que c'est lui qui s'y est mal pris.
+ *
+ * Il n'existe aucun moyen de lire cette acceptation ; elle arrive par e-mail.
+ * D'où une variable à poser à la main ce jour-là : GOOGLE_ACCES_ACCORDE=1.
+ */
+export function googleOuvert(env: NodeJS.ProcessEnv = process.env): boolean {
+  return googleConfigure(env) && env.GOOGLE_ACCES_ACCORDE === "1";
+}
+
 export function construireUrlAutorisation(input: {
   config: ConfigOAuth;
   state: string;

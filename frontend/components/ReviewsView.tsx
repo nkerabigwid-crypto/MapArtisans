@@ -6,16 +6,35 @@ import type { Review } from "@/lib/data";
 interface ReviewsViewProps {
   reviews: Review[];
   onOpenReview: (review: Review) => void;
+  /** Sans l'accès Google, aucun avis ne peut remonter : l'écran le dit. */
+  googleConnecte: boolean;
 }
 
 function stars(rating: number) {
   return "★".repeat(rating) + "☆".repeat(5 - rating);
 }
 
-export default function ReviewsView({ reviews, onOpenReview }: ReviewsViewProps) {
+export default function ReviewsView({
+  reviews,
+  onOpenReview,
+  googleConnecte,
+}: ReviewsViewProps) {
   const [filter, setFilter] = useState<"all" | "needs_review">("all");
   const needsReviewCount = reviews.filter((r) => r.status === "needs_review").length;
   const visible = filter === "all" ? reviews : reviews.filter((r) => r.status === "needs_review");
+
+  if (!googleConnecte && reviews.length === 0) {
+    return (
+      <section className="view" aria-label="Avis">
+        <div className="section-label">Avis</div>
+        <p className="vue-vide">
+          Vos avis se lisent pour l&apos;instant sur votre fiche Google. Dès que Google ouvre son
+          accès à MapArtisans, ils arriveront ici avec une réponse prête à relire. Pour en
+          recevoir de nouveaux, ajoutez vos clients du jour dans l&apos;onglet Clients.
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section className="view" aria-label="Avis">

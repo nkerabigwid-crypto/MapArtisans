@@ -12,6 +12,8 @@ import { genererWidgetKey } from "./assistant/access";
 import { hashPassword } from "./password";
 import type { AgencyBrandingRecord } from "./branding";
 import { pgRepo } from "./pgRepo";
+import { accesAutorise } from "./essai";
+import { idSansAcces } from "./google/identifiant";
 
 /**
  * Accès aux données, derrière une interface.
@@ -55,8 +57,32 @@ export interface ClientRecord {
   dernierAvisDemande: Date | null;
   /** Dernier rendez-vous connu, ou `null`. */
   dernierRendezVous: Date | null;
+  /** Envoi automatique prévu, s'il y en a un en attente. */
+  avisPrevuLe: Date | null;
+  /** Pourquoi la dernière demande n'est pas partie. `null` si tout va bien. */
+  avisNonEnvoye: string | null;
   /** `true` si ce numéro a demandé à ne plus être sollicité. */
   desabonne: boolean;
+}
+
+/** Demande d'avis en attente d'envoi. Voir db/migrations/031_avis_automatiques.sql. */
+export interface DemandeAvisDue {
+  id: string;
+  googleProfileId: string;
+  clientPhone: string;
+  clientName: string | null;
+}
+
+/** Un relevé de position enregistré, tel qu'il a été mesuré. */
+export interface ReleveRecord {
+  motCle: string;
+  points: unknown;
+  le: Date;
+}
+
+export interface MotCleSuiviRecord {
+  motCle: string;
+  dernierReleve: Date | null;
 }
 
 export interface RendezVousRecord {
@@ -314,6 +340,8 @@ export interface GoogleProfileRecord {
   previousPosition: number | null;
   callsGenerated: number;
   directionsGenerated: number;
+  /** Demande d'avis automatique après un rendez-vous honoré. Tout ou rien. */
+  avisAutomatique: boolean;
 }
 
 /** Ce qu'il faut pour composer le rapport SMS d'une fiche. */
@@ -324,8 +352,9 @@ export interface WeeklyStatsRecord {
   phoneNumber: string;
   bestPosition: number | null;
   previousPosition: number | null;
-  callsGenerated: number;
-  directionsGenerated: number;
+  /** `null` = pas mesuré. Un zéro inventé serait une fausse information. */
+  callsGenerated: number | null;
+  directionsGenerated: number | null;
   pendingReviews: number;
   /**
    * Marque à faire figurer dans le SMS. `null` pour les clients directs, qui
@@ -630,6 +659,46 @@ export interface Repo {
     points: unknown;
   }): Promise<void>;
 
+  /** Mots-clés suivis par cette fiche, le plus ancien d'abord : c'est le principal. */
+  listerMotsClesSuivis(googleProfileId: string): Promise<MotCleSuiviRecord[]>;
+
+  /** Cesse de suivre un mot-clé. Les relevés déjà faits restent en base. */
+  retirerMotCleSuivi(googleProfileId: string, motCle: string): Promise<void>;
+
+  /** Relevés de cette fiche depuis une date, le plus récent d'abord. */
+  listerReleves(googleProfileId: string, depuis: Date): Promise<ReleveRecord[]>;
+
+  // --- Demandes d'avis automatiques. Voir migration 031.
+  /**
+   * Inscrit une demande à envoyer plus tard. `false` si ce numéro en attend déjà
+   * une : c'est l'index unique qui tranche, pas une lecture préalable.
+   */
+  programmerDemandeAvis(input: {
+    profileId: string;
+    clientPhone: string;
+    clientName: string | null;
+    prevueLe: Date;
+  }): Promise<boolean>;
+
+  /**
+   * Prend les demandes échues ET les retire de l'attente, dans la même opération.
+   *
+   * AU PLUS UNE FOIS : la ligne passe en « failed — envoi interrompu » avant
+   * l'envoi, puis en « sent » après. Si le serveur s'arrête entre les deux, le
+   * client ne reçoit rien plutôt que deux fois le même SMS.
+   */
+  prendreDemandesAvisDues(maintenant: Date, limite?: number): Promise<DemandeAvisDue[]>;
+
+  /** Inscrit l'issue d'une demande prise par `prendreDemandesAvisDues`. */
+  conclureDemandeAvis(
+    id: string,
+    statut: "sent" | "failed" | "skipped",
+    motif?: string | null,
+  ): Promise<void>;
+
+  /** Interrupteur de l'envoi automatique. Vaut pour tous les clients ou aucun. */
+  majAvisAutomatique(profileId: string, actif: boolean): Promise<void>;
+
   // --- Plafond mensuel de SMS.
   /** SMS déjà envoyés ce mois-ci par cette entreprise, tous types confondus. */
   compterSmsDuMois(companyId: string): Promise<number>;
@@ -800,6 +869,13 @@ const demandesAvis: {
   statut: "sent" | "failed";
   envoyeeA: Date;
 }[] = [];
+/** Demandes programmées : le double de `review_requests` avec un `due_at`. */
+const demandesProgrammees: (DemandeAvisDue & {
+  prevueLe: Date;
+  statut: "pending" | "sent" | "failed" | "skipped";
+  motif: string | null;
+  concluLe: Date | null;
+})[] = [];
 const desabonnes = new Set<string>();
 const factures = new Map<string, FactureRecord>();
 const compteursFacture = new Map<number, number>();
@@ -890,6 +966,7 @@ async function seed() {
     previousPosition: 4,
     callsGenerated: 14,
     directionsGenerated: 4,
+    avisAutomatique: true,
   });
   // Un second locataire, présent uniquement pour que les tests d'isolation
   // aient quelque chose à ne PAS pouvoir atteindre.
@@ -932,6 +1009,7 @@ async function seed() {
     previousPosition: null,
     callsGenerated: 3,
     directionsGenerated: 1,
+    avisAutomatique: true,
   });
 
   // Une agence en marque blanche, pour que les tests aient un cas réel.
@@ -982,6 +1060,7 @@ async function seed() {
     previousPosition: 9,
     callsGenerated: 6,
     directionsGenerated: 2,
+    avisAutomatique: true,
   });
 
   reviews.set("r-001", {
@@ -1104,9 +1183,17 @@ export const memoryRepo: Repo = {
 
   async upsertGoogleProfile(input) {
     await seed();
-    const existante = [...profiles.values()].find(
-      (p) => p.googleLocationId === input.googleLocationId,
-    );
+    const existante =
+      [...profiles.values()].find((p) => p.googleLocationId === input.googleLocationId) ??
+      // Même reprise que pgRepo : une fiche retrouvée par nom et ville reçoit
+      // l'accès Google au lieu d'être doublée.
+      [...profiles.values()].find(
+        (p) =>
+          p.companyId === input.companyId &&
+          p.googleLocationId === idSansAcces(input.companyId) &&
+          input.placeId !== null &&
+          p.placeId === input.placeId,
+      );
     const fiche: GoogleProfileRecord = {
       id: existante?.id ?? `g-${crypto.randomUUID()}`,
       companyId: input.companyId,
@@ -1123,6 +1210,7 @@ export const memoryRepo: Repo = {
       previousPosition: existante?.previousPosition ?? null,
       callsGenerated: existante?.callsGenerated ?? 0,
       directionsGenerated: existante?.directionsGenerated ?? 0,
+      avisAutomatique: existante?.avisAutomatique ?? true,
     };
     profiles.set(fiche.id, fiche);
     return fiche;
@@ -1254,6 +1342,10 @@ export const memoryRepo: Repo = {
     const dates = demandesAvis
       .filter((d) => d.profileId === profileId && d.clientPhone === phone)
       .map((d) => d.envoyeeA.getTime());
+    for (const d of demandesProgrammees) {
+      if (d.googleProfileId !== profileId || d.clientPhone !== phone) continue;
+      if (d.statut === "sent" && d.concluLe) dates.push(d.concluLe.getTime());
+    }
     return dates.length > 0 ? new Date(Math.max(...dates)) : null;
   },
 
@@ -1434,6 +1526,8 @@ export const memoryRepo: Repo = {
           name: null,
           dernierAvisDemande: null,
           dernierRendezVous: null,
+          avisPrevuLe: null,
+          avisNonEnvoye: null,
           desabonne: desabonnes.has(phone),
         };
         parNumero.set(phone, c);
@@ -1459,10 +1553,28 @@ export const memoryRepo: Repo = {
       }
     }
 
+    for (const d of demandesProgrammees) {
+      if (d.googleProfileId !== profileId) continue;
+      const c = obtenir(d.clientPhone);
+      c.name = c.name ?? d.clientName;
+      if (d.statut === "pending") c.avisPrevuLe = d.prevueLe;
+      if (d.statut === "sent" && d.concluLe) {
+        if (!c.dernierAvisDemande || d.concluLe > c.dernierAvisDemande) {
+          c.dernierAvisDemande = d.concluLe;
+        }
+      }
+      if (d.statut === "failed" || d.statut === "skipped") c.avisNonEnvoye = d.motif;
+    }
+    // Un envoi réussi ou prévu efface l'échec précédent : l'artisan n'a plus
+    // rien à en faire.
+    for (const c of parNumero.values()) {
+      if (c.avisPrevuLe || c.dernierAvisDemande) c.avisNonEnvoye = null;
+    }
+
     return [...parNumero.values()]
       .sort((a, b) => {
-        const da = a.dernierRendezVous ?? a.dernierAvisDemande ?? new Date(0);
-        const db = b.dernierRendezVous ?? b.dernierAvisDemande ?? new Date(0);
+        const da = a.avisPrevuLe ?? a.dernierRendezVous ?? a.dernierAvisDemande ?? new Date(0);
+        const db = b.avisPrevuLe ?? b.dernierRendezVous ?? b.dernierAvisDemande ?? new Date(0);
         return db.getTime() - da.getTime();
       })
       .slice(0, limite);
@@ -1486,6 +1598,11 @@ export const memoryRepo: Repo = {
     const exploitables = new Set(
       [...profiles.values()]
         .filter((p) => p.placeId && p.latitude != null && p.longitude != null)
+        // Un relevé se paie : un compte dont l'accès est fermé n'en déclenche plus.
+        .filter((p) => {
+          const c = companies.get(p.companyId);
+          return c !== undefined && accesAutorise(c).travailler;
+        })
         .map((p) => p.id),
     );
     return [...motsClesSuivis.values()]
@@ -1530,6 +1647,82 @@ export const memoryRepo: Repo = {
     });
     const k = motsClesSuivis.get(`${input.googleProfileId}:${input.motCle}`);
     if (k) k.dernierReleve = new Date();
+  },
+
+  async listerMotsClesSuivis(googleProfileId) {
+    await seed();
+    return [...motsClesSuivis.values()]
+      .filter((k) => k.profileId === googleProfileId)
+      .map((k) => ({ motCle: k.motCle, dernierReleve: k.dernierReleve }));
+  },
+
+  async retirerMotCleSuivi(googleProfileId, motCle) {
+    await seed();
+    motsClesSuivis.delete(`${googleProfileId}:${motCle}`);
+  },
+
+  async listerReleves(googleProfileId, depuis) {
+    await seed();
+    return releves
+      .filter((r) => r.profileId === googleProfileId && r.le >= depuis)
+      .map((r) => ({ motCle: r.motCle, points: r.points, le: r.le }))
+      .reverse();
+  },
+
+  async programmerDemandeAvis(input) {
+    await seed();
+    const enAttente = demandesProgrammees.some(
+      (d) =>
+        d.googleProfileId === input.profileId &&
+        d.clientPhone === input.clientPhone &&
+        d.statut === "pending",
+    );
+    if (enAttente) return false;
+    demandesProgrammees.push({
+      id: `da-${crypto.randomUUID()}`,
+      googleProfileId: input.profileId,
+      clientPhone: input.clientPhone,
+      clientName: input.clientName,
+      prevueLe: input.prevueLe,
+      statut: "pending",
+      motif: null,
+      concluLe: null,
+    });
+    return true;
+  },
+
+  async prendreDemandesAvisDues(maintenant, limite = 20) {
+    await seed();
+    const dues = demandesProgrammees
+      .filter((d) => d.statut === "pending" && d.prevueLe <= maintenant)
+      .sort((a, b) => a.prevueLe.getTime() - b.prevueLe.getTime())
+      .slice(0, limite);
+    for (const d of dues) {
+      d.statut = "failed";
+      d.motif = "envoi interrompu";
+    }
+    return dues.map(({ id, googleProfileId, clientPhone, clientName }) => ({
+      id,
+      googleProfileId,
+      clientPhone,
+      clientName,
+    }));
+  },
+
+  async conclureDemandeAvis(id, statut, motif = null) {
+    await seed();
+    const d = demandesProgrammees.find((x) => x.id === id);
+    if (!d) throw new Error(`Demande d'avis introuvable : ${id}`);
+    d.statut = statut;
+    d.motif = motif;
+    d.concluLe = new Date();
+  },
+
+  async majAvisAutomatique(profileId, actif) {
+    await seed();
+    const p = profiles.get(profileId);
+    if (!p) throw new Error(`Fiche introuvable : ${profileId}`);
+    p.avisAutomatique = actif;
   },
 
   async listerEssaisARappeler(maintenant = new Date()) {
@@ -1867,6 +2060,7 @@ export function __resetRepo() {
   magicLinks.clear();
   evenementsStripe.clear();
   demandesAvis.length = 0;
+  demandesProgrammees.length = 0;
   desabonnes.clear();
   factures.clear();
   compteursFacture.clear();

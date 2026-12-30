@@ -91,8 +91,8 @@ export function composeWelcomeEmail(data: WelcomeEmailData): WelcomeEmail {
     `Ce lien est valable ${minutes} minutes et ne fonctionne qu'une seule fois.`,
     "Passé ce délai, demandez-en un nouveau depuis la page de connexion.",
     "",
-    "Une fois connecté, une seule étape reste : autoriser l'accès à votre",
-    "fiche Google. Comptez une minute.",
+    "Une fois connecté, une seule étape reste : retrouver votre fiche Google",
+    "par son nom et sa ville. Comptez une minute.",
     "",
     "Une question ? Répondez simplement à ce message, une personne vous lira.",
     "",
@@ -117,7 +117,7 @@ export function composeWelcomeEmail(data: WelcomeEmailData): WelcomeEmail {
     // casse le bouton. Voir la règle 3 en tête de fichier.
     `<p style="font-size:13px;color:#4c5160">Si le bouton ne fonctionne pas, copiez cette adresse :<br><span style="word-break:break-all">${esc(lien)}</span></p>`,
     `<p style="font-size:13px;color:#4c5160">Ce lien est valable ${minutes} minutes et ne fonctionne qu'une seule fois.</p>`,
-    "<p>Une fois connecté, une seule étape reste : autoriser l'accès à votre fiche Google. Comptez une minute.</p>",
+    "<p>Une fois connecté, une seule étape reste : retrouver votre fiche Google par son nom et sa ville. Comptez une minute.</p>",
     // Repris d'une proposition de l'utilisateur : c'est la ligne qui coûte le
     // moins cher et rassure le plus. Elle suppose que l'adresse d'expédition
     // accepte les réponses — surtout pas un `no-reply@`, qui ferait mentir le

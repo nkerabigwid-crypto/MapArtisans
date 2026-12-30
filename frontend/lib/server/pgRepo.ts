@@ -20,6 +20,7 @@ import type {
 } from "./repo";
 import { normalizeEmail } from "./repo";
 import { genererWidgetKey } from "./assistant/access";
+import { idSansAcces } from "./google/identifiant";
 
 /**
  * Dépôt PostgreSQL — l'implémentation de production.
@@ -195,6 +196,7 @@ function versFiche(r: any): GoogleProfileRecord {
     // construirait sur des concatenations au lieu d'additions.
     latitude: r.latitude == null ? null : Number(r.latitude),
     longitude: r.longitude == null ? null : Number(r.longitude),
+    avisAutomatique: r.auto_review_request ?? true,
   } as GoogleProfileRecord;
 }
 
@@ -308,6 +310,24 @@ export const pgRepo: Repo = {
     // Le jeton de rafraîchissement n'est écrasé que si Google en renvoie un :
     // il n'est émis qu'à la première autorisation, et COALESCE évite de
     // remplacer un jeton durable valide par NULL.
+    /*
+     * Une fiche retrouvée par nom et ville porte un identifiant provisoire. Le
+     * jour où Google ouvre l'accès, elle doit RECEVOIR le vrai identifiant, pas
+     * être doublée : sinon clients, relevés et rendez-vous resteraient sur
+     * l'ancienne et l'artisan retrouverait un tableau de bord vide.
+     *
+     * Le place_id doit être le même — un compte Google peut gérer plusieurs
+     * établissements, et seul celui-là est le bon.
+     */
+    if (input.placeId) {
+      await q(
+        `UPDATE google_profiles SET google_location_id = $2
+          WHERE company_id = $1 AND google_location_id = $3 AND place_id = $4
+            AND $2 <> $3
+            AND NOT EXISTS (SELECT 1 FROM google_profiles WHERE google_location_id = $2)`,
+        [input.companyId, input.googleLocationId, idSansAcces(input.companyId), input.placeId],
+      );
+    }
     const r = await q(
       `INSERT INTO google_profiles
          (company_id, google_location_id, place_id, business_name, address, city,
@@ -854,27 +874,39 @@ export const pgRepo: Repo = {
       name: string | null;
       dernier_avis: Date | null;
       dernier_rdv: Date | null;
+      prevu: Date | null;
+      non_envoye: string | null;
       desabonne: boolean;
     }>(
       `WITH contacts AS (
          SELECT client_phone AS phone, client_name AS name,
-                NULL::timestamptz AS avis, requested_at AS rdv
+                NULL::timestamptz AS avis, requested_at AS rdv,
+                NULL::timestamptz AS prevu, NULL::text AS motif
            FROM appointments WHERE google_profile_id = $1
          UNION ALL
          SELECT client_phone, client_name,
-                COALESCE(sent_at, created_at), NULL::timestamptz
+                CASE WHEN status = 'sent' THEN COALESCE(sent_at, created_at) END,
+                NULL::timestamptz,
+                CASE WHEN status = 'pending' THEN due_at END,
+                CASE WHEN status IN ('failed', 'skipped') THEN failure_reason END
            FROM review_requests
-          WHERE google_profile_id = $1 AND status = 'sent'
+          WHERE google_profile_id = $1
+            -- Les échecs d'envois manuels étaient déjà montrés au moment du
+            -- clic : seuls ceux partis sans l'artisan ont besoin d'être dits.
+            AND (status IN ('sent', 'pending') OR due_at IS NOT NULL)
        )
        SELECT c.phone,
               max(c.name)                       AS name,
               max(c.avis)                       AS dernier_avis,
               max(c.rdv)                        AS dernier_rdv,
+              max(c.prevu)                      AS prevu,
+              CASE WHEN max(c.prevu) IS NULL AND max(c.avis) IS NULL
+                   THEN max(c.motif) END        AS non_envoye,
               (o.phone IS NOT NULL)             AS desabonne
          FROM contacts c
          LEFT JOIN sms_optouts o ON o.phone = c.phone
         GROUP BY c.phone, o.phone
-        ORDER BY COALESCE(max(c.rdv), max(c.avis)) DESC NULLS LAST
+        ORDER BY COALESCE(max(c.prevu), max(c.rdv), max(c.avis)) DESC NULLS LAST
         LIMIT $2`,
       [profileId, limite],
     );
@@ -885,6 +917,8 @@ export const pgRepo: Repo = {
         name: x.name ?? null,
         dernierAvisDemande: x.dernier_avis ?? null,
         dernierRendezVous: x.dernier_rdv ?? null,
+        avisPrevuLe: x.prevu ?? null,
+        avisNonEnvoye: x.non_envoye ?? null,
         desabonne: Boolean(x.desabonne),
       }),
     );
@@ -938,6 +972,14 @@ export const pgRepo: Repo = {
           AND g.latitude IS NOT NULL
           AND g.longitude IS NOT NULL
           AND (k.last_scanned_at IS NULL OR k.last_scanned_at < $1)
+          -- Un relevé se paie : un compte dont l'accès est fermé n'en déclenche
+          -- plus. Même règle que accesAutorise() ; elle est ici parce qu'un
+          -- filtre appliqué APRÈS le LIMIT laisserait trois comptes expirés
+          -- bloquer la file de tous les autres.
+          AND (c.subscription_status = 'active'
+               OR (c.subscription_status = 'trialing' AND c.trial_ends_at > now())
+               OR (c.subscription_status = 'past_due'
+                   AND (c.grace_period_ends_at IS NULL OR c.grace_period_ends_at > now())))
         ORDER BY k.last_scanned_at NULLS FIRST
         LIMIT $2`,
       [avant, limite],
@@ -991,6 +1033,87 @@ export const pgRepo: Repo = {
         [input.googleProfileId, input.motCle],
       );
     });
+  },
+
+  async listerMotsClesSuivis(googleProfileId) {
+    const r = await q<{ keyword: string; last_scanned_at: Date | null }>(
+      `SELECT keyword, last_scanned_at FROM tracked_keywords
+        WHERE google_profile_id = $1 ORDER BY created_at, keyword`,
+      [googleProfileId],
+    );
+    return r.map((x) => ({ motCle: x.keyword, dernierReleve: x.last_scanned_at ?? null }));
+  },
+
+  async retirerMotCleSuivi(googleProfileId, motCle) {
+    await q("DELETE FROM tracked_keywords WHERE google_profile_id = $1 AND keyword = $2", [
+      googleProfileId,
+      motCle,
+    ]);
+  },
+
+  async listerReleves(googleProfileId, depuis) {
+    const r = await q<{ keyword: string; grid_points: unknown; tracked_at: Date }>(
+      `SELECT keyword, grid_points, tracked_at FROM rank_trackings
+        WHERE google_profile_id = $1 AND tracked_at >= $2
+        ORDER BY tracked_at DESC`,
+      [googleProfileId, depuis],
+    );
+    return r.map((x) => ({ motCle: x.keyword, points: x.grid_points, le: x.tracked_at }));
+  },
+
+  // --- Demandes d'avis automatiques -----------------------------------------
+
+  async programmerDemandeAvis(input) {
+    const r = await q(
+      `INSERT INTO review_requests
+         (google_profile_id, client_phone, client_name, status, due_at)
+       VALUES ($1, $2, $3, 'pending', $4)
+       ON CONFLICT (google_profile_id, client_phone) WHERE status = 'pending' DO NOTHING
+       RETURNING id`,
+      [input.profileId, input.clientPhone, input.clientName, input.prevueLe],
+    );
+    return r.length > 0;
+  },
+
+  async prendreDemandesAvisDues(maintenant, limite = 20) {
+    // SKIP LOCKED : deux planificateurs lancés par erreur se partageraient la
+    // file au lieu d'envoyer deux fois.
+    const r = await q<{
+      id: string; google_profile_id: string; client_phone: string; client_name: string | null;
+    }>(
+      `UPDATE review_requests SET status = 'failed', failure_reason = 'envoi interrompu'
+        WHERE id IN (
+          SELECT id FROM review_requests
+           WHERE status = 'pending' AND due_at <= $1
+           ORDER BY due_at LIMIT $2
+           FOR UPDATE SKIP LOCKED
+        )
+        RETURNING id, google_profile_id, client_phone, client_name`,
+      [maintenant, limite],
+    );
+    return r.map((x) => ({
+      id: x.id,
+      googleProfileId: x.google_profile_id,
+      clientPhone: x.client_phone,
+      clientName: x.client_name ?? null,
+    }));
+  },
+
+  async conclureDemandeAvis(id, statut, motif = null) {
+    await q(
+      `UPDATE review_requests
+          SET status = $2::varchar, failure_reason = $3,
+              sent_at = CASE WHEN $2::varchar = 'sent' THEN now() ELSE NULL END
+        WHERE id = $1`,
+      [id, statut, motif],
+    );
+  },
+
+  async majAvisAutomatique(profileId, actif) {
+    await q("UPDATE google_profiles SET auto_review_request = $2 WHERE id = $1", [
+      profileId,
+      actif,
+    ]);
   },
 
   async listerEssaisARappeler(maintenant = new Date()) {
@@ -1283,6 +1406,7 @@ export const pgRepo: Repo = {
          gp.business_name,
          u.phone_number,
          rt.grid_points,
+         prec.grid_points             AS grid_points_precedent,
          COALESCE(rt.calls_generated, 0)      AS calls_generated,
          COALESCE(rt.directions_generated, 0) AS directions_generated,
          (SELECT count(*) FROM reviews r
@@ -1292,11 +1416,27 @@ export const pgRepo: Repo = {
        JOIN companies c ON c.id = gp.company_id
        JOIN users u     ON u.id = c.user_id
        LEFT JOIN agency_settings a ON a.user_id = c.user_id
+       -- Le mot-clé PRINCIPAL : le premier suivi. Prendre « le dernier relevé »
+       -- tous mots-clés confondus ferait annoncer une position différente chaque
+       -- semaine à qui en suit cinq.
        LEFT JOIN LATERAL (
+         SELECT k.keyword FROM tracked_keywords k
+         WHERE k.google_profile_id = gp.id ORDER BY k.created_at, k.keyword LIMIT 1
+       ) kp ON true
+       -- JOIN et non LEFT JOIN : sans aucun relevé, le SMS dirait « fiche
+       -- introuvable » à un artisan dont la position n'a pas encore été mesurée.
+       JOIN LATERAL (
          SELECT * FROM rank_trackings t
          WHERE t.google_profile_id = gp.id
+           AND (kp.keyword IS NULL OR t.keyword = kp.keyword)
          ORDER BY t.tracked_at DESC LIMIT 1
        ) rt ON true
+       LEFT JOIN LATERAL (
+         SELECT t.grid_points FROM rank_trackings t
+         WHERE t.google_profile_id = gp.id AND t.keyword = rt.keyword
+           AND t.tracked_at < rt.tracked_at
+         ORDER BY t.tracked_at DESC LIMIT 1
+       ) prec ON true
        -- Sans numéro, pas de rapport : on écarte plutôt que d'échouer, un
        -- artisan sans mobile ne devant pas bloquer la tournée des autres.
        WHERE u.phone_number IS NOT NULL AND u.phone_number <> ''`,
@@ -1305,21 +1445,28 @@ export const pgRepo: Repo = {
     return r.map((row) => {
       // grid_points est un JSONB : la meilleure position est la plus petite
       // valeur non nulle relevée sur la grille.
-      const points = (row.grid_points ?? []) as Array<{ position: number | null }>;
-      const positions = Array.isArray(points)
-        ? points.map((p) => p?.position).filter((p): p is number => typeof p === "number")
-        : [];
+      const meilleure = (brut: unknown): number | null => {
+        const points = (brut ?? []) as Array<{ position: number | null }>;
+        const positions = Array.isArray(points)
+          ? points.map((p) => p?.position).filter((p): p is number => typeof p === "number")
+          : [];
+        return positions.length ? Math.min(...positions) : null;
+      };
+      const appels = Number(row.calls_generated);
+      const itineraires = Number(row.directions_generated);
+      // Ces deux colonnes ne sont remplies par rien tant que Google n'ouvre pas
+      // son API de statistiques. Zéro veut donc dire « pas mesuré », et l'écrire
+      // dans un SMS serait une fausse information.
+      const mesure = appels > 0 || itineraires > 0;
       return {
         googleProfileId: row.google_profile_id,
         businessName: row.business_name,
         phoneNumber: row.phone_number,
-        bestPosition: positions.length ? Math.min(...positions) : null,
-        // La semaine précédente demanderait un second relevé : à brancher quand
-        // l'historique existera. `null` fait simplement disparaître l'évolution
-        // du SMS, ce que composeWeeklyReport sait gérer.
-        previousPosition: null,
-        callsGenerated: Number(row.calls_generated),
-        directionsGenerated: Number(row.directions_generated),
+        bestPosition: meilleure(row.grid_points),
+        // `null` au premier relevé : l'évolution disparaît du SMS.
+        previousPosition: meilleure(row.grid_points_precedent),
+        callsGenerated: mesure ? appels : null,
+        directionsGenerated: mesure ? itineraires : null,
         pendingReviews: Number(row.pending_reviews),
         brandName: (row.brand_name as string | null) ?? null,
       } as WeeklyStatsRecord;

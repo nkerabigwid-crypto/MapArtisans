@@ -14,32 +14,32 @@ import EntetePublic from "@/components/EntetePublic";
 import { donneesAccueil } from "@/lib/donneesStructurees";
 
 export const metadata: Metadata = {
-  title: "MapArtisans — Votre visibilité Google Maps en pilote automatique",
+  title: "MapArtisans — Vos avis Google et votre position sur Maps",
   description:
-    "Pour les artisans et professionnels du transport en Suisse romande. MapArtisans gère vos avis, publie vos posts et suit votre position sur Google Maps, sans que vous ayez à y penser.",
+    "Pour tous les métiers locaux qui dépendent de leur place sur Google Maps. MapArtisans vous aide à récolter des avis rapidement et suit votre position, quartier par quartier.",
 };
 
 
 const PAINS = [
   {
     t: "Pas le temps ?",
-    d: "Vous êtes sur vos chantiers ou au volant toute la journée. Rédiger des posts et répondre aux avis passe après tout le reste — et souvent, ça ne passe jamais.",
+    d: "Vous êtes avec vos clients toute la journée. Demander un avis à chaque client passe après tout le reste — et souvent, ça ne passe jamais.",
   },
   {
-    t: "Avis laissés sans réponse ?",
-    d: "Un avis sans réponse, c'est un client qui hésite et un signal de moins pour Google. Répondre vite compte autant que bien répondre.",
+    t: "Trop peu d'avis ?",
+    d: "Vos clients sont contents, mais n'y pensent pas une fois rentrés. Entre deux entreprises, on appelle celle dont les avis sont récents.",
   },
   {
-    t: "Concurrents envahissants ?",
-    d: "Des fiches en doublon et des noms bourrés de mots-clés encombrent Maps. MapArtisans les repère et vous aide à les signaler.",
+    t: "Introuvable à deux rues ?",
+    d: "On peut être premier devant sa porte et absent dans la commune voisine. Sans le mesurer, personne ne le sait.",
   },
 ];
 
 const FEATURES = [
   {
     n: "01",
-    t: "Réponses aux avis par l'IA",
-    d: "Un avis à 4 ou 5 étoiles reçoit sa réponse tout seul, ancrée dans votre métier et votre ville. En dessous, la réponse n'est pas envoyée : un brouillon vous attend, et vous décidez. L'avis du client, lui, reste visible sur votre fiche — nous ne masquons ni ne filtrons jamais un avis.",
+    t: "La demande d'avis automatique",
+    d: "Vous notez les clients servis dans la journée. Deux heures plus tard, chacun reçoit un SMS avec le lien direct vers votre fiche Google. Tous le reçoivent, contents ou non : c'est la règle de Google, et elle protège votre fiche.",
   },
   {
     n: "02",
@@ -49,19 +49,19 @@ const FEATURES = [
   {
     n: "03",
     t: "Le rapport SMS hebdomadaire",
-    d: "Pas de tableau de bord à consulter. Un SMS par semaine : votre position, les appels et les itinéraires générés depuis votre fiche.",
+    d: "Pas de tableau de bord à consulter. Un SMS par semaine : votre position, et ce qui a changé depuis la semaine d'avant.",
   },
   {
     n: "04",
     t: "Le QR code de collecte d'avis",
-    d: "Sur votre camionnette, vos devis, vos factures. Le client scanne, il arrive sur votre formulaire d'avis Google. Présenté à tout le monde, sans tri : c'est la seule méthode que Google autorise, et celle qui ne met jamais votre fiche en danger.",
+    d: "Au comptoir, sur vos factures, sur votre véhicule. Le client scanne, il arrive sur votre formulaire d'avis Google. Présenté à tout le monde, sans tri : c'est la seule méthode que Google autorise, et celle qui ne met jamais votre fiche en danger.",
   },
 ];
 
 const FAQ = [
   {
     q: "Est-ce conforme aux règles de Google ?",
-    a: "Oui. Nous passons exclusivement par l'API officielle Google Business Profile, avec votre consentement explicite — aucune automatisation détournée, aucun accès obtenu autrement.",
+    a: "Oui. Nous n'utilisons que les services officiels de Google, et jamais votre mot de passe. La demande d'avis part à tous vos clients, sans tri selon leur satisfaction : c'est ce que Google exige.",
   },
   {
     q: "Puis-je annuler à tout moment ?",
@@ -69,15 +69,15 @@ const FAQ = [
   },
   {
     q: "Combien de temps avant de voir un résultat ?",
-    a: "Personne ne peut vous garantir une date : l'algorithme de Google n'appartient qu'à Google. Ce sur quoi nous nous engageons, c'est le travail fait — vos avis traités, vos posts publiés, votre position mesurée chaque semaine.",
+    a: "Personne ne peut vous garantir une date : l'algorithme de Google n'appartient qu'à Google. Ce sur quoi nous nous engageons, c'est le travail fait : vos demandes d'avis envoyées, votre position mesurée chaque semaine.",
   },
   {
     q: "Je n'y connais rien en informatique.",
-    a: "C'est prévu pour ça. Après la connexion initiale, tout passe par un SMS hebdomadaire. Si vous voulez regarder de plus près, l'application tient sur votre téléphone et se lit en trente secondes.",
+    a: "C'est prévu pour ça. Vous donnez le nom de votre entreprise et votre ville, et nous retrouvons votre fiche. Ensuite, un SMS par semaine vous dit où vous en êtes. Si vous voulez regarder de plus près, l'application tient sur votre téléphone et se lit en trente secondes.",
   },
   {
     q: "Et si j'arrête ?",
-    a: "Votre fiche Google reste la vôtre. MapArtisans cesse d'y publier, mais rien n'est supprimé : avis et posts déjà en ligne restent en place.",
+    a: "Votre fiche Google reste la vôtre, avec tous ses avis. Les demandes d'avis et les relevés s'arrêtent, rien n'est supprimé.",
   },
 ];
 
@@ -111,15 +111,16 @@ export default function LandingPage() {
         />
         <BlurFade delay={0.12} inView>
           <h1 className="lp-h1">
-            Votre visibilité Google Maps,
+            Récoltez vos avis Google,
             <br />
-            en <span className="lp-accent">pilote automatique</span>.
+            <span className="lp-accent">suivez votre position</span>.
           </h1>
         </BlurFade>
         <BlurFade delay={0.2} inView>
           <p className="lp-sub">
-            Conçu pour les artisans et les professionnels du transport en Suisse romande.
-            MapArtisans répond à vos avis et suit votre position — pendant que vous travaillez.
+            Conçu pour tous les métiers locaux qui dépendent de leur place sur Google Maps.
+            MapArtisans vous aide à récolter des avis rapidement et suit votre position, pendant
+            que vous travaillez.
           </p>
         </BlurFade>
         <BlurFade delay={0.28} inView>
@@ -221,10 +222,13 @@ export default function LandingPage() {
           <div className="lp-inline-cta">
             <div>
               <div className="lp-inline-t">Vous voulez voir votre propre carte ?</div>
-              <div className="lp-inline-d">Le premier relevé est offert, sans carte bancaire.</div>
+              <div className="lp-inline-d">
+                Audit gratuit, sans compte : votre position sur Google, et ce que l&apos;IA dit de
+                vous.
+              </div>
             </div>
-            <Link href="/onboarding" className="lp-btn">
-              Obtenir ma carte
+            <Link href="/audit" className="lp-btn">
+              Faire mon audit
             </Link>
           </div>
         </BlurFade>
@@ -240,7 +244,7 @@ export default function LandingPage() {
           ))}
         </Marquee>
         <p className="lp-marquee-note">
-          Pensé pour les métiers qu&apos;on cherche dans l&apos;urgence, depuis un téléphone.
+          Pensé pour tous les métiers qu&apos;on cherche près de chez soi, depuis un téléphone.
         </p>
       </section>
 
@@ -270,7 +274,7 @@ export default function LandingPage() {
               <div className="lp-inline-d">Quatorze jours d&apos;essai, sans carte bancaire.</div>
             </div>
             <Link href="/onboarding" className="lp-btn">
-              Connecter ma fiche
+              Essayer
             </Link>
           </div>
         </BlurFade>
@@ -303,11 +307,11 @@ export default function LandingPage() {
 
         <div className="lp-plans">
           {PLANS.map((plan, i) => {
-            const { titre, restantes } = decouperFonctions(plan.features);
+            const { titre, restantes, aVenir } = decouperFonctions(plan.features);
             return (
             <BlurFade key={plan.id} delay={0.12 + i * 0.08} inView className="lp-plan-fade">
               <div className={`lp-plan${plan.recommended ? " featured" : ""}`}>
-                {plan.recommended && <div className="lp-plan-flag">Le plus choisi</div>}
+                {plan.recommended && <div className="lp-plan-flag">Recommandé</div>}
                 <div className="lp-plan-name">{plan.name}</div>
                 <p className="lp-plan-aud">{plan.audience}</p>
                 {/* Le prix vient APRÈS l'audience, comme sur /abonnement :
@@ -322,6 +326,11 @@ export default function LandingPage() {
                     <li key={f}>{f}</li>
                   ))}
                 </ul>
+                {aVenir.map((f) => (
+                  <p key={f} className="plan-bientot">
+                    {f}
+                  </p>
+                ))}
                 <Link
                   href="/onboarding"
                   className={`lp-btn lp-plan-cta${plan.recommended ? "" : " ghost"}`}

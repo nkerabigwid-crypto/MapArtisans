@@ -74,13 +74,13 @@ export const SOUS_TRAITANTS: SousTraitant[] = [
   },
   {
     nom: "OpenAI",
-    role: "Génération des réponses aux avis et de l'assistant",
-    donnees: "Texte de l'avis, métier, ville, nom de l'entreprise",
+    role: "Rédaction des publications et des réponses, assistant, questions de l'audit gratuit",
+    donnees: "Métier, ville, nom de l'entreprise, texte de l'avis",
     pays: "États-Unis",
   },
   {
     nom: "Twilio",
-    role: "Envoi des SMS de rapport et d'alerte",
+    role: "Envoi des SMS de rapport, d'alerte et de demande d'avis",
     donnees: "Numéro de mobile, contenu du message",
     pays: "États-Unis",
   },

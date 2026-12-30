@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ClientAffiche } from "@/lib/server/tableauDeBord";
+import { quandEnvoi } from "./DemandeAvis";
 
 interface ListeClientsProps {
   clients: ClientAffiche[];
@@ -46,14 +47,14 @@ export default function ListeClients({ clients, onDemanderAvis }: ListeClientsPr
       <section className="view" aria-label="Vos clients">
         <div className="section-label">Vos clients</div>
         <p className="clients-vide">
-          Les personnes à qui vous avez demandé un avis, et celles dont
-          l&apos;assistant a pris le rendez-vous, apparaîtront ici. Vous pourrez
-          leur redemander un avis d&apos;un geste.
+          Les clients que vous ajoutez, et ceux dont l&apos;assistant a pris le
+          rendez-vous, apparaîtront ici avec la date de leur demande d&apos;avis.
         </p>
       </section>
     );
   }
 
+  const maintenant = new Date();
   return (
     <section className="view" aria-label="Vos clients">
       <div className="section-label">Vos clients ({clients.length})</div>
@@ -61,6 +62,8 @@ export default function ListeClients({ clients, onDemanderAvis }: ListeClientsPr
         {clients.map((c) => {
           const avis = jour(c.dernierAvisDemande);
           const rdv = jour(c.dernierRendezVous);
+          // Demander un avis avant d'avoir servi le client : Google le retirerait.
+          const pasEncoreServi = !!c.dernierRendezVous && new Date(c.dernierRendezVous) > maintenant;
           return (
             <li key={c.phone} className="clients-item">
               <div className="clients-identite">
@@ -73,7 +76,11 @@ export default function ListeClients({ clients, onDemanderAvis }: ListeClientsPr
               <div className="clients-histo">
                 {rdv ? <span>Rendez-vous le {rdv}</span> : null}
                 {avis ? <span>Avis demandé le {avis}</span> : null}
-                {!rdv && !avis ? <span>Aucun échange enregistré</span> : null}
+                {c.avisPrevuLe ? (
+                  <span>Demande d&apos;avis prévue {quandEnvoi(c.avisPrevuLe)}</span>
+                ) : null}
+                {c.avisNonEnvoye ? <span>Avis non demandé : {c.avisNonEnvoye}</span> : null}
+                {!rdv && !avis && !c.avisPrevuLe && !c.avisNonEnvoye ? <span>Aucun échange enregistré</span> : null}
               </div>
 
               {c.desabonne ? (
@@ -85,7 +92,7 @@ export default function ListeClients({ clients, onDemanderAvis }: ListeClientsPr
                 <p className="clients-desabonne">
                   A demandé à ne plus recevoir de SMS.
                 </p>
-              ) : (
+              ) : c.avisPrevuLe || pasEncoreServi ? null : (
                 <button
                   type="button"
                   className="clients-btn"

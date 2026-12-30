@@ -38,9 +38,9 @@ export const metadata: Metadata = {
   // Sans elle, Next émet un avertissement au build et les aperçus WhatsApp ou
   // LinkedIn reçoivent des chemins relatifs, qu'ils ne savent pas résoudre.
   metadataBase: new URL(SITE_URL),
-  title: "MapArtisans — Visibilité Google Maps pour les artisans",
+  title: "MapArtisans — Visibilité Google Maps pour les métiers locaux",
   description:
-    "Réponses aux avis et suivi de position sur Google Maps, pour les artisans francophones.",
+    "Demandes d'avis automatiques et suivi de position sur Google Maps, pour tous les métiers locaux.",
   // Une adresse canonique unique : les quatre domaines secondaires redirigent
   // vers celle-ci, et déclarer autre chose diluerait le référencement que le
   // produit promet justement d'améliorer.
@@ -50,16 +50,16 @@ export const metadata: Metadata = {
     locale: "fr_CH",
     siteName: "MapArtisans",
     url: SITE_URL,
-    title: "MapArtisans — Votre visibilité Google Maps en pilote automatique",
+    title: "MapArtisans — Vos avis Google et votre position sur Maps",
     description:
-      "Pour les artisans et professionnels du transport en Suisse romande. Réponses aux avis par l'IA, suivi de position, rapport SMS chaque semaine.",
+      "Pour tous les métiers locaux qui dépendent de leur place sur Google Maps. Demandes d'avis automatiques, suivi de position, rapport SMS chaque semaine.",
   },
   // Vos clients partageront le lien par WhatsApp : sans ces balises, l'aperçu
   // affiche une vignette vide, ce qui fait douter du sérieux du service.
   twitter: {
     card: "summary_large_image",
     title: "MapArtisans — Visibilité Google Maps",
-    description: "Réponses aux avis par l'IA et suivi de position, pour les artisans romands.",
+    description: "Demandes d'avis automatiques et suivi de position, pour tous les métiers locaux.",
   },
   robots: { index: true, follow: true },
   /**

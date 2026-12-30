@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import AjoutRendezVous from "./AjoutRendezVous";
 
 export interface RendezVous {
   id: string;
@@ -13,7 +14,13 @@ export interface RendezVous {
 
 interface AgendaViewProps {
   rendezVous: RendezVous[];
-  onStatut: (id: string, statut: "honored" | "canceled") => Promise<void>;
+  /** Fiche pour laquelle ajouter un rendez-vous. `null` : ajout indisponible. */
+  profileId: string | null;
+  /** L'agenda est inclus dans Professionnel. */
+  inclus: boolean;
+  onAjoute: () => void;
+  /** Renvoie ce qu'il advient de la demande d'avis, ou `null`. */
+  onStatut: (id: string, statut: "honored" | "canceled") => Promise<string | null>;
 }
 
 /**
@@ -39,8 +46,15 @@ function quand(iso: string): { jour: string; heure: string; passe: boolean } {
   };
 }
 
-export default function AgendaView({ rendezVous, onStatut }: AgendaViewProps) {
+export default function AgendaView({
+  rendezVous,
+  profileId,
+  inclus,
+  onAjoute,
+  onStatut,
+}: AgendaViewProps) {
   const [enCours, setEnCours] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
 
   const aVenir = rendezVous.filter((r) => r.status === "confirmed");
   const traites = rendezVous.filter((r) => r.status !== "confirmed");
@@ -48,7 +62,7 @@ export default function AgendaView({ rendezVous, onStatut }: AgendaViewProps) {
   async function agir(id: string, statut: "honored" | "canceled") {
     setEnCours(id);
     try {
-      await onStatut(id, statut);
+      setInfo(await onStatut(id, statut));
     } finally {
       setEnCours(null);
     }
@@ -59,9 +73,11 @@ export default function AgendaView({ rendezVous, onStatut }: AgendaViewProps) {
       <div className="agenda">
         <h2 className="agenda-titre">Agenda</h2>
         <p className="agenda-vide">
-          Aucun rendez-vous pour l&apos;instant. Ceux que votre assistant prend sur
-          votre site apparaîtront ici, et vous serez prévenu par SMS.
+          {inclus
+            ? "Aucun rendez-vous pour l'instant. Après chaque visite, touchez « Client servi » : la demande d'avis part toute seule."
+            : "L'agenda est inclus dans la formule Professionnel."}
         </p>
+        {inclus && profileId && <AjoutRendezVous profileId={profileId} onAjoute={onAjoute} />}
       </div>
     );
   }
@@ -69,6 +85,14 @@ export default function AgendaView({ rendezVous, onStatut }: AgendaViewProps) {
   return (
     <div className="agenda">
       <h2 className="agenda-titre">Agenda</h2>
+
+      {inclus && profileId && <AjoutRendezVous profileId={profileId} onAjoute={onAjoute} />}
+
+      {info && (
+        <p className="da-succes" role="status">
+          {info}
+        </p>
+      )}
 
       {aVenir.length === 0 ? (
         <p className="agenda-vide">Aucun rendez-vous à venir.</p>
@@ -98,7 +122,7 @@ export default function AgendaView({ rendezVous, onStatut }: AgendaViewProps) {
                     disabled={enCours === r.id}
                     onClick={() => void agir(r.id, "honored")}
                   >
-                    Intervention faite
+                    Client servi
                   </button>
                   <button
                     type="button"

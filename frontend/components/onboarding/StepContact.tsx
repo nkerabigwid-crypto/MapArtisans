@@ -94,7 +94,7 @@ export default function StepContact({ draft, onChange, onNext, onBack, erreur, e
           className="field-control"
         />
         <Field.Description className="field-desc">
-          Un SMS par semaine : position, appels reçus, avis à valider.
+          Un SMS par semaine : votre position sur Google Maps.
         </Field.Description>
         <Field.Error match="valueMissing" className="field-error">
           Indiquez un numéro de mobile.

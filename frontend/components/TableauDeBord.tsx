@@ -19,16 +19,18 @@ import {
 import SubscriptionBanner from "@/components/SubscriptionBanner";
 import BandeauGoogle from "@/components/BandeauGoogle";
 import SubscriptionBlocked from "@/components/SubscriptionBlocked";
+import { useRouter } from "next/navigation";
 import { useQueryParam } from "@/lib/useQueryParam";
 import type { ViewId } from "@/components/types";
-import type { Review, Post, Company } from "@/lib/data";
+import type { Review, Company } from "@/lib/data";
 import type { DonneesTableauDeBord } from "@/lib/server/tableauDeBord";
 import AucuneFiche from "@/components/AucuneFiche";
 import AgendaView from "@/components/AgendaView";
 import BandeauEssai, { AccesFerme } from "@/components/BandeauEssai";
 import ListeClients from "@/components/ListeClients";
 import { TRADES } from "@/lib/trades";
-import { companyVariants, geoGrid, weekStats } from "@/lib/data";
+import { companyVariants } from "@/lib/data";
+import { quandEnvoi } from "@/components/DemandeAvis";
 
 /**
  * Valeurs de repli pour les écrans qui exigent une fiche.
@@ -82,6 +84,7 @@ const SUB_TONE: Record<string, "good" | "warn" | "bad"> = {
 };
 
 export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBord }) {
+  const router = useRouter();
   const activeCompany = donnees.company;
   const googleProfile = donnees.profile;
   const qrCode = donnees.qrCode;
@@ -92,10 +95,10 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
   const [view, setView] = useState<ViewId>("home");
   const [reviews, setReviews] = useState<Review[]>(donnees.reviews);
   const [openReviewId, setOpenReviewId] = useState<string | null>(null);
-  const [aiAutoReply, setAiAutoReply] = useState(googleProfile?.ai_auto_reply ?? true);
-  const [posts, setPosts] = useState<Post[]>(donnees.posts);
-  const [regenEnCours, setRegenEnCours] = useState<string | null>(null);
-  const [rendezVous, setRendezVous] = useState(donnees.rendezVous);
+  const [motCle, setMotCle] = useState<string | null>(null);
+  // Lu du serveur à chaque rafraîchissement : une copie locale ne verrait pas le
+  // rendez-vous qu'on vient d'ajouter.
+  const rendezVous = donnees.rendezVous;
 
   // ?status=past_due | canceled | trialing — voir README. Sans paramètre, on
   // reste sur l'abonnement actif.
@@ -126,7 +129,7 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
    */
   const isBlocked = !donnees.accesOuvert || company.subscription_status === "canceled";
   // Le bandeau n'apparaît qu'au dernier tiers : affiché dès le premier jour, il
-  // transformerait la semaine d'essai en compte à rebours anxieux.
+  // transformerait l'essai en compte à rebours anxieux.
   const essaiAAnnoncer =
     donnees.joursEssai !== null && donnees.joursEssai > 0 && donnees.joursEssai <= 3;
   const isPastDue = company.subscription_status === "past_due";
@@ -137,9 +140,8 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
   /**
    * Marque un rendez-vous honoré ou annulé.
    *
-   * L'état local est mis à jour APRÈS confirmation du serveur : l'inverse
-   * ferait disparaître un rendez-vous de l'écran alors qu'il est toujours en
-   * base, et l'artisan le retrouverait au rechargement suivant sans comprendre.
+   * L'écran est relu du serveur APRÈS sa confirmation : l'inverse ferait
+   * disparaître un rendez-vous toujours en base.
    */
   /**
    * Relance une demande d'avis vers un client déjà servi.
@@ -150,18 +152,22 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
    * comprendre, pas seulement constater que ça ne part pas.
    */
   async function handleDemanderAvis(phone: string): Promise<string | null> {
-    if (!donnees.profileId) return "Connectez d'abord votre fiche Google.";
+    if (!donnees.profileId) return "Retrouvez d'abord votre fiche Google.";
     const reponse = await fetch("/api/avis/demander", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ profileId: donnees.profileId, clientPhone: phone }),
     });
     const data = await reponse.json().catch(() => ({}));
+    if (reponse.ok) router.refresh();
     return reponse.ok ? null : (data.error ?? "L'envoi a échoué.");
   }
 
-  async function handleStatutRdv(id: string, statut: "honored" | "canceled") {
-    if (!donnees.profileId) return;
+  async function handleStatutRdv(
+    id: string,
+    statut: "honored" | "canceled",
+  ): Promise<string | null> {
+    if (!donnees.profileId) return null;
     const reponse = await fetch("/api/rendez-vous", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -169,9 +175,14 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
     });
     if (!reponse.ok) {
       window.alert("La mise à jour a échoué. Réessayez dans un instant.");
-      return;
+      return null;
     }
-    setRendezVous((prev) => prev.map((r) => (r.id === id ? { ...r, status: statut } : r)));
+    router.refresh();
+    const { avis } = (await reponse.json().catch(() => ({}))) as {
+      avis?: { prevueLe?: string; message?: string } | null;
+    };
+    if (avis?.prevueLe) return `La demande d'avis partira ${quandEnvoi(avis.prevueLe)}.`;
+    return avis?.message ? `Pas de demande d'avis : ${avis.message}` : null;
   }
   const openReview = reviews.find((r) => r.id === openReviewId) ?? null;
 
@@ -182,46 +193,6 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
       )
     );
     setOpenReviewId(null);
-  }
-
-
-  /**
-   * Régénération réelle d'une publication.
-   *
-   * Ce bouton piochait auparavant dans deux textes écrits en dur qu'il faisait
-   * tourner : l'artisan croyait voir une IA travailler. Il appelle désormais
-   * /api/posts, qui vérifie le palier côté serveur et enregistre le résultat.
-   */
-  async function handleRegeneratePost(postId: string) {
-    if (!donnees.profileId || regenEnCours) return;
-    const post = posts.find((p) => p.id === postId);
-    setRegenEnCours(postId);
-    try {
-      const reponse = await fetch("/api/posts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ficheId: donnees.profileId,
-          sujet: post?.topic_tag ?? "conseil",
-          postId,
-        }),
-      });
-      const data = await reponse.json();
-      if (!reponse.ok) {
-        // Le message du serveur est affiché tel quel : il explique le plafond
-        // atteint ou le palier requis, ce qu'un « une erreur est survenue »
-        // ne dirait pas.
-        window.alert(data.error ?? "La régénération a échoué.");
-        return;
-      }
-      setPosts((prev) =>
-        prev.map((p) => (p.id === postId ? { ...p, content: data.content } : p))
-      );
-    } catch {
-      window.alert("La régénération a échoué. Réessayez dans un instant.");
-    } finally {
-      setRegenEnCours(null);
-    }
   }
 
   return (
@@ -287,18 +258,17 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
         <>
       {view === "home" && (
         <main>
-          {donnees.sansFiche || !googleProfile ? (
-            <AucuneFiche
-              companyName={activeCompany.company_name}
-              googleDisponible={donnees.googleDisponible}
-            />
+          {!donnees.profileId || !googleProfile ? (
+            <AucuneFiche companyName={activeCompany.company_name} />
           ) : (
             <ViewGate skeleton={<HomeSkeleton />} what="votre visibilité">
-              {/* geoGrid et weekStats restent des exemples : rank_trackings
-                  n'est alimentée par rien tant que l'API Google n'est pas
-                  accordée. Ils ne s'affichent QUE pour une fiche réellement
-                  rattachée, donc jamais pour un compte neuf. */}
-              <HomeView geoGrid={geoGrid} weekStats={weekStats} googleProfile={googleProfile} />
+              <HomeView
+                profileId={donnees.profileId}
+                suivi={donnees.suivi}
+                motsClesMax={donnees.motsClesMax}
+                choisi={motCle}
+                onChoisir={setMotCle}
+              />
             </ViewGate>
           )}
         </main>
@@ -306,21 +276,35 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
       {view === "agenda" && (
         <main>
           <ViewGate skeleton={<ListSkeleton label="Agenda" rows={3} />} what="votre agenda">
-            <AgendaView rendezVous={rendezVous} onStatut={handleStatutRdv} />
+            <AgendaView
+              rendezVous={rendezVous}
+              profileId={donnees.profileId}
+              inclus={company.plan_id === "professionnel"}
+              onAjoute={() => router.refresh()}
+              onStatut={handleStatutRdv}
+            />
           </ViewGate>
         </main>
       )}
       {view === "reviews" && (
         <main>
           <ViewGate skeleton={<ListSkeleton label="Avis" />} what="vos avis">
-            <ReviewsView reviews={reviews} onOpenReview={(r) => setOpenReviewId(r.id)} />
+            <ReviewsView
+              reviews={reviews}
+              onOpenReview={(r) => setOpenReviewId(r.id)}
+              googleConnecte={googleProfile?.google_connected ?? false}
+            />
           </ViewGate>
         </main>
       )}
       {view === "posts" && (
         <main>
           <ViewGate skeleton={<ListSkeleton label="Posts" rows={3} />} what="vos posts">
-            <PostsView posts={posts} onRegenerate={handleRegeneratePost} />
+            <PostsView
+              profileId={donnees.profileId}
+              posts={donnees.posts}
+              incluses={company.plan_id === "professionnel"}
+            />
           </ViewGate>
         </main>
       )}
@@ -328,8 +312,8 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
         <main>
           <ViewGate skeleton={<ClientsSkeleton />} what="vos retours clients">
             <>
+              <ClientsView qrCode={qrCode ?? QR_VIDE} profileId={donnees.profileId} />
               <ListeClients clients={donnees.clients} onDemanderAvis={handleDemanderAvis} />
-              <ClientsView qrCode={qrCode ?? QR_VIDE} />
             </>
           </ViewGate>
         </main>
@@ -340,8 +324,9 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
             <SettingsView
               company={company}
               googleProfile={googleProfile ?? PROFIL_VIDE}
-              aiAutoReply={aiAutoReply}
-              onToggleAiAutoReply={setAiAutoReply}
+              profileId={donnees.profileId}
+              avisAutomatique={donnees.avisAutomatique}
+              googleDisponible={donnees.googleDisponible}
               flags={competitorFlags}
             />
           </ViewGate>

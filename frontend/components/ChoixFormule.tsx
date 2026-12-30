@@ -22,7 +22,7 @@ const FAQ = [
   },
   {
     q: "Que devient ma fiche si j'arrête ?",
-    a: "Elle reste la vôtre. MapArtisans cesse d'y publier, mais rien n'est supprimé : vos avis et vos posts déjà en ligne restent en place.",
+    a: "Elle reste la vôtre, avec tous ses avis. Les demandes d'avis et les relevés s'arrêtent, rien n'est supprimé.",
   },
   {
     q: "Y a-t-il un engagement ?",
@@ -153,7 +153,7 @@ export default function ChoixFormule({
             // « Votre formule » suppose un paiement : pendant l'essai, aucune
             // formule n'est encore la sienne.
             const actuelle = souscrit && plan.id === planActuel;
-            const { titre, restantes } = decouperFonctions(plan.features);
+            const { titre, restantes, aVenir } = decouperFonctions(plan.features);
             return (
               <div
                 key={plan.id}
@@ -161,7 +161,7 @@ export default function ChoixFormule({
               >
                 {actuelle && <div className="plan-current">Votre formule actuelle</div>}
                 {!actuelle && plan.recommended && (
-                  <div className="plan-badge">Le plus choisi</div>
+                  <div className="plan-badge">Recommandé</div>
                 )}
 
                 <h2 className="plan-name">{plan.name}</h2>
@@ -184,6 +184,11 @@ export default function ChoixFormule({
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
+                {aVenir.map((item) => (
+                  <p key={item} className="plan-bientot">
+                    {item}
+                  </p>
+                ))}
 
                 {/* UN SEUL LIBELLÉ POUR LES TROIS.
                     « Choisir Basique », « Choisir Essentiel »… obligeait à

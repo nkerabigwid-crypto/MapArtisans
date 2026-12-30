@@ -60,6 +60,19 @@ export const TRADES: Trade[] = [
   { label: "Coiffeur", value: "coiffeur", court: "Coiffeur", lexique: "salon, coupe, coloration, rendez-vous, conseil, accueil" },
   { label: "Barbier", value: "barbier", court: "Barbier", lexique: "salon, barbe, coupe, rasage, rendez-vous, accueil" },
   { label: "Institut de beauté", value: "institut_beaute", court: "Esthétique", lexique: "institut, soin, rendez-vous, accueil, détente" },
+  // --- Commerces et services. Ajoutés le 30 décembre 2026 : l'accueil s'adresse
+  // désormais à tous les métiers locaux, la liste doit suivre. Les professions de
+  // santé n'y sont PAS : écrire à un patient pour lui demander un avis révèle
+  // qu'il a consulté, et touche au secret professionnel.
+  { label: "Restaurant / café", value: "restaurant", court: "Restaurant", lexique: "table, carte, plats, service, accueil, cuisine, terrasse" },
+  { label: "Boulangerie", value: "boulangerie", court: "Boulangerie", lexique: "pain, pâtisserie, fournée, vitrine, accueil, artisanal" },
+  { label: "Hôtel / chambres d'hôtes", value: "hotel", court: "Hôtel", lexique: "séjour, chambre, petit-déjeuner, accueil, calme, réception" },
+  { label: "Fleuriste", value: "fleuriste", court: "Fleuriste", lexique: "bouquet, composition, fraîcheur, livraison, conseil" },
+  { label: "Nettoyage", value: "nettoyage", court: "Nettoyage", lexique: "nettoyage, propreté, bureaux, fin de bail, équipe, soin" },
+  { label: "Paysagiste / jardinier", value: "paysagiste", court: "Paysagiste", lexique: "jardin, taille, tonte, plantation, entretien, aménagement" },
+  { label: "Déménagement", value: "demenagement", court: "Déménagement", lexique: "déménagement, emballage, transport, équipe, ponctualité, soin" },
+  { label: "Photographe", value: "photographe", court: "Photographe", lexique: "séance, portrait, reportage, retouche, lumière" },
+  { label: "Auto-école", value: "auto_ecole", court: "Auto-école", lexique: "leçon, conduite, permis, moniteur, examen, patience" },
   { label: "Autre", value: "autre", court: "Autre", lexique: "prestation, intervention, accompagnement" },
 ];
 

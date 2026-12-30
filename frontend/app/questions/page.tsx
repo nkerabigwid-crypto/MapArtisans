@@ -5,7 +5,7 @@ import { FAQ_PUBLIQUE, toutesLesQuestions, texteBrut } from "@/lib/faqPublique";
 import EntetePublic from "@/components/EntetePublic";
 
 export const metadata: Metadata = {
-  title: "Questions fréquentes sur Google Maps pour artisans — MapArtisans",
+  title: "Questions fréquentes sur Google Maps — MapArtisans",
   description:
     "Pourquoi vous n'apparaissez pas dans les résultats locaux, combien d'entreprises Google affiche, ce qui est autorisé pour récolter des avis. Réponses vérifiées, sources officielles.",
   alternates: { canonical: "/questions" },

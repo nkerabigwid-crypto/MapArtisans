@@ -55,8 +55,14 @@ export default function CgvPage() {
       <h2 className="legal-h2">1. Objet</h2>
       <p>
         MapArtisans est un service en ligne d&apos;assistance à la visibilité sur Google Maps
-        pour les artisans et les professionnels du transport. Il répond aux avis reçus sur la
-        fiche Google du client, mesure ses positions et lui adresse un rapport hebdomadaire.
+        pour les entreprises locales. Il envoie une demande d&apos;avis
+        aux clients que l&apos;artisan indique avoir servis, mesure ses positions et lui adresse
+        un rapport hebdomadaire. Selon la formule, il prépare des publications que l&apos;artisan
+        met lui-même en ligne.
+      </p>
+      <p>
+        La lecture des avis et la réponse aux avis s&apos;ajouteront lorsque Google aura ouvert
+        l&apos;accès correspondant. Cette date ne dépend pas de l&apos;éditeur.
       </p>
 
       <h2 className="legal-h2">2. Ce que le service ne garantit pas</h2>
@@ -66,7 +72,7 @@ export default function CgvPage() {
         faite — trois éléments que l&apos;éditeur ne contrôle pas.
       </p>
       <p>
-        Le service s&apos;engage sur le travail effectué : réponses rédigées et publiées,
+        Le service s&apos;engage sur le travail effectué : demandes d&apos;avis envoyées,
         positions relevées, rapport envoyé. Pas sur le résultat obtenu.
       </p>
 
@@ -112,13 +118,25 @@ export default function CgvPage() {
 
       <h2 className="legal-h2">6. Accès à votre fiche Google</h2>
       <p>
-        L&apos;accès se fait par l&apos;API officielle de Google, après votre consentement
-        explicite, et peut être révoqué à tout moment depuis votre compte Google. L&apos;éditeur
+        Votre fiche est retrouvée par son nom et sa ville, à partir des données publiques de
+        Google Maps. Aucun mot de passe Google n&apos;est demandé.
+      </p>
+      <p>
+        Si vous connectez ensuite votre compte Google, l&apos;accès se fait par l&apos;API
+        officielle de Google, après votre consentement explicite, et peut être révoqué à tout moment depuis votre compte Google. L&apos;éditeur
         n&apos;utilise aucun moyen d&apos;accès détourné.
       </p>
       <p>
         Vous restez seul titulaire de votre fiche. En cas de résiliation, elle reste intacte :
         les avis et réponses publiés y demeurent.
+      </p>
+      <p>
+        Avec la formule Professionnel, et dès le premier mois payé, l&apos;éditeur crée ou gère
+        votre fiche Google, votre page Facebook et votre compte Instagram, et y met en ligne une
+        publication par semaine. Vous lui donnez pour cela un accès de gestionnaire, jamais un
+        mot de passe, et rien n&apos;est publié sans votre accord. Ces comptes vous appartiennent.
+        La validation d&apos;une nouvelle fiche est faite par Google, qui peut vous demander une
+        vidéo ou un document et peut la refuser.
       </p>
 
       <h2 className="legal-h2">7. Contenu généré</h2>
@@ -135,6 +153,7 @@ export default function CgvPage() {
       <h2 className="legal-h2">8. Vos obligations</h2>
       <ul className="legal-liste">
         <li>Fournir des informations exactes sur votre entreprise.</li>
+        <li>N&apos;indiquer que des clients réellement et récemment servis, et tous, sans tri.</li>
         <li>Être titulaire de la fiche Google que vous connectez, ou dûment mandaté.</li>
         <li>Ne pas utiliser le service pour solliciter des avis en contrepartie ou de manière sélective — cela est interdit par Google et entraîne la résiliation.</li>
       </ul>

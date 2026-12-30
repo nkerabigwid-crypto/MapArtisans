@@ -20,7 +20,7 @@ export default function PiedDePage() {
         <div className="pdp-marque">
           <Logo taille={1.2} />
           <p className="pdp-baseline">
-            Visibilité Google Maps pour les artisans et les professionnels du transport.
+            Avis Google et position sur Maps, pour tous les métiers locaux.
             Suisse, France, Belgique, Luxembourg, Canada, Monaco.
           </p>
         </div>

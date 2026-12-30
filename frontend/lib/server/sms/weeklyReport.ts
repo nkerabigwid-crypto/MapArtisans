@@ -30,8 +30,8 @@ export interface WeeklyReportData {
   bestPosition: number | null;
   /** Position de la semaine précédente, pour l'évolution. null si première. */
   previousPosition: number | null;
-  callsGenerated: number;
-  directionsGenerated: number;
+  callsGenerated: number | null;
+  directionsGenerated: number | null;
   /** Avis en attente de validation, si la réponse auto est désactivée. */
   pendingReviews: number;
 }
@@ -88,8 +88,12 @@ export function composeWeeklyReport(data: WeeklyReportData): string {
     parts.push(position);
   }
 
-  parts.push(`${data.callsGenerated} appels`);
-  parts.push(`${data.directionsGenerated} itineraires`);
+  // Absents tant que Google n'ouvre pas ses statistiques : « 0 appels » ferait
+  // croire à une semaine morte alors que rien n'a été compté.
+  if (data.callsGenerated !== null) parts.push(`${data.callsGenerated} appels`);
+  if (data.directionsGenerated !== null) {
+    parts.push(`${data.directionsGenerated} itineraires`);
+  }
 
   if (data.pendingReviews > 0) {
     parts.push(

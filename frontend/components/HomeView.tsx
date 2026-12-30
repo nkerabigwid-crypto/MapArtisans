@@ -1,39 +1,124 @@
 import GeoGridCard from "./GeoGridCard";
-import type { GeoGrid, WeekStats, GoogleProfile } from "@/lib/data";
+import MotsCles from "./MotsCles";
+import { ordinalFr } from "@/lib/format";
+import type { SuiviMotCle } from "@/lib/data";
 
 interface HomeViewProps {
-  geoGrid: GeoGrid;
-  weekStats: WeekStats;
-  googleProfile: GoogleProfile;
+  profileId: string;
+  suivi: SuiviMotCle[];
+  motsClesMax: number;
+  /** Mot-clé affiché. Retombe sur le principal s'il n'est plus suivi. */
+  choisi: string | null;
+  onChoisir: (motCle: string) => void;
 }
 
-export default function HomeView({ geoGrid, weekStats, googleProfile }: HomeViewProps) {
+function jour(iso: string): string {
+  return new Date(iso).toLocaleDateString("fr-CH", {
+    day: "numeric",
+    month: "long",
+    timeZone: "Europe/Zurich",
+  });
+}
+
+/** Ce qui a changé depuis le relevé d'avant, en une phrase. */
+function evolution(h: SuiviMotCle["historique"]): string {
+  if (h.length < 2) return "Premier relevé. Le prochain a lieu dans une semaine.";
+  const ecart = h[0].visibles - h[1].visibles;
+  if (ecart === 0) return `Comme au relevé du ${jour(h[1].le)}.`;
+  const n = Math.abs(ecart);
+  return `${n} secteur${n > 1 ? "s" : ""} de ${ecart > 0 ? "plus" : "moins"} qu'au relevé du ${jour(h[1].le)}.`;
+}
+
+/**
+ * Accueil : la position MESURÉE, et rien d'autre.
+ *
+ * Les tuiles « Appels » et « Itinéraires » ont disparu : seul Google connaît ces
+ * chiffres, et il ne les donne pas encore. Elles affichaient un exemple.
+ */
+export default function HomeView({
+  profileId,
+  suivi,
+  motsClesMax,
+  choisi,
+  onChoisir,
+}: HomeViewProps) {
+  const actuel = suivi.find((s) => s.motCle === choisi) ?? suivi[0] ?? null;
+  const dernier = actuel?.historique[0] ?? null;
+
   return (
     <section className="view" aria-label="Accueil">
-      <div className="section-label">Visibilité locale</div>
-      <GeoGridCard geoGrid={geoGrid} />
+      <div className="section-label">Votre position sur Google Maps</div>
 
-      {geoGrid.points.length > 0 && (
-        <div className="card rank-hero">
-          <div className="num">
-            {googleProfile.best_rank}
-            <sup style={{ fontSize: "0.55em" }}>e</sup> sur Google Maps
-          </div>
-          <div className="label">« {googleProfile.keyword} »</div>
+      {suivi.length > 1 && (
+        <div className="filter-row" role="group" aria-label="Mot-clé affiché">
+          {suivi.map((s) => (
+            <button
+              key={s.motCle}
+              type="button"
+              className={`pill${s === actuel ? " active" : ""}`}
+              aria-pressed={s === actuel}
+              onClick={() => onChoisir(s.motCle)}
+            >
+              {s.motCle}
+            </button>
+          ))}
         </div>
       )}
 
-      <div className="section-label">Cette semaine</div>
-      <div className="stat-row">
-        <div className="stat-tile">
-          <div className="num">{weekStats.calls_generated}</div>
-          <div className="lbl">Appels</div>
+      {actuel && dernier && (
+        <div className="card rank-hero">
+          <div className="num">
+            {dernier.visibles} secteur{dernier.visibles > 1 ? "s" : ""} sur {dernier.total}
+          </div>
+          <div className="label">
+            où vous êtes parmi les 3 premiers
+            {dernier.meilleure !== null && ` · meilleure place : ${ordinalFr(dernier.meilleure)}`}
+          </div>
+          <p className="rank-evolution">{evolution(actuel.historique)}</p>
         </div>
-        <div className="stat-tile">
-          <div className="num">{weekStats.directions_generated}</div>
-          <div className="lbl">Itinéraires</div>
-        </div>
-      </div>
+      )}
+
+      {actuel && (
+        <GeoGridCard
+          geoGrid={{
+            keyword: actuel.motCle,
+            scan_date: actuel.releve?.le ?? "",
+            points: actuel.releve?.points ?? [],
+          }}
+        />
+      )}
+
+      {actuel && actuel.historique.length > 1 && (
+        <details className="card historique" open>
+          <summary>Vos {actuel.historique.length} derniers relevés</summary>
+          <table className="historique-table">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Top 3</th>
+                <th scope="col">Meilleure place</th>
+              </tr>
+            </thead>
+            <tbody>
+              {actuel.historique.map((h) => (
+                <tr key={h.le}>
+                  <td>{jour(h.le)}</td>
+                  <td>
+                    {h.visibles} sur {h.total}
+                  </td>
+                  <td>{ordinalFr(h.meilleure)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+
+      <MotsCles
+        profileId={profileId}
+        motsCles={suivi.map((s) => s.motCle)}
+        max={motsClesMax}
+      />
     </section>
   );
 }

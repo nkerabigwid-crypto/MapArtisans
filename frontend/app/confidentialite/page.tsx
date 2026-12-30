@@ -47,13 +47,15 @@ export default function ConfidentialitePage() {
       </p>
       <p>
         <strong>Les données de votre fiche Google</strong> : avis reçus, réponses publiées,
-        positions relevées. Elles proviennent de l&apos;API Google, avec votre consentement, et
+        positions relevées. Le nom, l&apos;adresse et les positions viennent des données
+        publiques de Google Maps ; les avis, de l&apos;API Google avec votre consentement. Elles
         ne servent qu&apos;à votre propre tableau de bord.
       </p>
       <p>
-        <strong>Les données de vos clients</strong>, si vous utilisez l&apos;assistant : nom,
-        téléphone et motif d&apos;une demande de rendez-vous. Nous ne les utilisons pour rien
-        d&apos;autre que vous les transmettre.
+        <strong>Les données de vos clients</strong> : nom et téléphone de ceux à qui vous
+        demandez un avis, motif et date des rendez-vous. Elles servent à envoyer cette demande et
+        à tenir votre agenda, rien d&apos;autre. Chaque SMS contient un lien pour ne plus en
+        recevoir.
       </p>
 
       <h2 className="legal-h2">Ce que nous ne faisons pas</h2>

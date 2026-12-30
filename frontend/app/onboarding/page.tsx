@@ -6,10 +6,10 @@ import { useSearchParams } from "next/navigation";
 import OnboardingStepper from "@/components/onboarding/OnboardingStepper";
 import StepBusiness, { type BusinessDraft } from "@/components/onboarding/StepBusiness";
 import StepContact, { type ContactDraft } from "@/components/onboarding/StepContact";
-import StepGoogle from "@/components/onboarding/StepGoogle";
+import StepFiche from "@/components/onboarding/StepFiche";
 import EntetePublic from "@/components/EntetePublic";
 
-const STEPS = ["Entreprise", "Contact", "Google"];
+const STEPS = ["Entreprise", "Contact", "Fiche"];
 
 /**
  * Parcours d'inscription.
@@ -20,10 +20,8 @@ const STEPS = ["Entreprise", "Contact", "Google"];
  * entreprise on cherche.
  *
  * Le compte est créé à la fin de l'étape « Contact », par /api/auth/register.
- * L'étape Google reste en attente : l'accès à l'API Business Profile n'est pas
- * encore accordé. L'artisan atteint donc son tableau de bord sans avoir
- * connecté sa fiche — mieux vaut un compte utilisable qu'un parcours bloqué
- * sur une étape dont la date d'ouverture ne dépend pas de nous.
+ * La fiche se retrouve ensuite par son nom et sa ville, sans l'accord de Google.
+ * L'étape peut être passée : le tableau de bord la repropose.
  */
 export default function OnboardingPage() {
   return (
@@ -108,10 +106,10 @@ function OnboardingForm() {
             <div className="ob-done-mark" aria-hidden="true">
               ✓
             </div>
-            <h1 className="ob-title">Fiche connectée</h1>
+            <h1 className="ob-title">Fiche retrouvée</h1>
             <p className="ob-lede">
-              Le premier relevé de position est lancé. Vos résultats apparaissent sous 48 heures —
-              vous recevrez un SMS dès qu&apos;ils sont prêts.
+              Vos 14 jours d&apos;essai commencent. Votre première position apparaît dans quelques
+              minutes sur le tableau de bord.
             </p>
             <Link href="/tableau-de-bord" className="btn ob-next">
               Ouvrir le tableau de bord
@@ -153,10 +151,9 @@ function OnboardingForm() {
           />
         )}
         {step === 2 && (
-          <StepGoogle
-            companyName={business.company_name || "votre entreprise"}
-            onConnected={() => setDone(true)}
-            onBack={() => setStep(1)}
+          <StepFiche
+            companyName={business.company_name}
+            onRattachee={() => setDone(true)}
           />
         )}
         </main>

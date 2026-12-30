@@ -62,6 +62,11 @@ export const TYPE_SCHEMA: Record<string, string> = {
   // Pas de type « Barber » : HairSalon est ce qui s'en approche le plus.
   barbier: "HairSalon",
   institut_beaute: "BeautySalon",
+  restaurant: "Restaurant",
+  boulangerie: "Bakery",
+  hotel: "LodgingBusiness",
+  fleuriste: "Florist",
+  demenagement: "MovingCompany",
   autre: "LocalBusiness",
 };
 

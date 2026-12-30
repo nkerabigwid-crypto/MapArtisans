@@ -192,6 +192,8 @@ model GoogleProfile {
   googleAccessToken  String?  @map("google_access_token")
   googleRefreshToken String?  @map("google_refresh_token")
   aiAutoReply        Boolean  @default(true) @map("ai_auto_reply")
+  /// Demande d'avis automatique aux clients servis (migration 031).
+  autoReviewRequest  Boolean  @default(true) @map("auto_review_request")
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   company          Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)

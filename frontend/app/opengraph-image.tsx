@@ -12,7 +12,7 @@ import { ImageResponse } from "next/og";
  * Générée à la construction, pas à chaque requête : le contenu ne dépend de
  * rien de dynamique.
  */
-export const alt = "MapArtisans — votre visibilité Google Maps en pilote automatique";
+export const alt = "MapArtisans — récoltez vos avis Google, suivez votre position";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -47,14 +47,14 @@ export default function Image() {
         </div>
 
         <div style={{ fontSize: 62, fontWeight: 700, color: "#141821", lineHeight: 1.12 }}>
-          Votre visibilité Google Maps,
+          Récoltez vos avis Google,
         </div>
         <div style={{ fontSize: 62, fontWeight: 700, color: "#7c3aed", lineHeight: 1.12 }}>
-          en pilote automatique.
+          suivez votre position.
         </div>
 
         <div style={{ fontSize: 30, color: "#4c5160", marginTop: 38, display: "flex" }}>
-          Artisans et professionnels du transport · Suisse romande
+          Pour tous les métiers locaux présents sur Google Maps
         </div>
       </div>
     ),

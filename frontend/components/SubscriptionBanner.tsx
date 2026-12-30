@@ -27,7 +27,7 @@ export default function SubscriptionBanner({ company, onFixPayment }: Subscripti
           {grace_period_ends_at ? (
             <>
               Sans mise à jour, la gestion de votre fiche s&apos;interrompt le{" "}
-              <b>{formatDay(grace_period_ends_at)}</b>. Vos avis continuent d&apos;être traités
+              <b>{formatDay(grace_period_ends_at)}</b>. Vos demandes d&apos;avis continuent de partir
               jusque-là.
             </>
           ) : (

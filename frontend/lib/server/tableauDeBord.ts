@@ -2,10 +2,11 @@
 // lib/server/ — voir la note détaillée dans ai/openai.ts.
 import { getRepo } from "@/lib/server/repo";
 import { resolveTradeOrDefault } from "@/lib/trades";
-import { PLANS } from "@/lib/data";
+import { PLANS, motsClesMax } from "@/lib/data";
 import { accesAutorise, messageBlocage } from "@/lib/server/essai";
 import { autoriserEnvoi, messageApproche } from "@/lib/server/sms/quota";
-import { googleConfigure } from "@/lib/server/google/oauth";
+import { googleOuvert } from "@/lib/server/google/oauth";
+import { suiviDesPositions } from "@/lib/server/tracking/suivi";
 import type {
   Company,
   GoogleProfile,
@@ -14,6 +15,7 @@ import type {
   QrCode,
   PlanId,
   Country,
+  SuiviMotCle,
 } from "@/lib/data";
 
 /**
@@ -50,6 +52,10 @@ export interface ClientAffiche {
   name: string | null;
   dernierAvisDemande: string | null;
   dernierRendezVous: string | null;
+  /** Demande d'avis automatique en attente. */
+  avisPrevuLe: string | null;
+  /** Pourquoi la dernière demande automatique n'est pas partie. */
+  avisNonEnvoye: string | null;
   desabonne: boolean;
 }
 
@@ -63,6 +69,12 @@ export interface DonneesTableauDeBord {
   qrCode: QrCode | null;
   rendezVous: RendezVousAffiche[];
   clients: ClientAffiche[];
+  /** Mots-clés suivis, le principal en premier. Vide sans fiche. */
+  suivi: SuiviMotCle[];
+  /** Combien la formule permet d'en suivre. */
+  motsClesMax: number;
+  /** La demande d'avis part-elle toute seule après un rendez-vous honoré ? */
+  avisAutomatique: boolean;
   /** `true` tant qu'aucune fiche Google n'est rattachée. */
   sansFiche: boolean;
   /** Jours d'essai restants. `null` hors essai (abonné, ou essai terminé). */
@@ -79,12 +91,12 @@ export interface DonneesTableauDeBord {
    */
   messageQuotaSms: string | null;
   /**
-   * Le rattachement de fiche Google est-il ouvert ?
+   * La connexion au compte Google est-elle ouverte ?
    *
-   * `false` tant que les identifiants OAuth ne sont pas configurés — c'est-à-dire
-   * tant que Google n'a pas accordé l'accès à son API. Proposer alors un bouton
-   * qui ne peut rien faire est le pire des deux mondes : le client clique, la
-   * page cligne, et il conclut que le produit est cassé.
+   * `false` tant que Google n'a pas accordé l'accès à son API. La fiche se
+   * rattache alors par son nom et sa ville : tout fonctionne, sauf la lecture
+   * des avis et la publication. Proposer un bouton Google qui échoue au retour
+   * serait pire que ne rien proposer.
    */
   googleDisponible: boolean;
   /** `true` pour un administrateur : affiche l'accès à la console. */
@@ -163,32 +175,36 @@ export async function chargerTableauDeBord(
       qrCode: null,
       rendezVous: [],
       clients: [],
+      suivi: [],
+      motsClesMax: motsClesMax(entreprise.planId),
+      avisAutomatique: true,
       sansFiche: true,
       joursEssai: verdict.joursRestants,
       accesOuvert: verdict.ok,
       messageAcces: !verdict.ok && verdict.motif ? messageBlocage(verdict.motif) : null,
-      googleDisponible: googleConfigure(),
+      googleDisponible: googleOuvert(),
       messageQuotaSms,
       estAdmin,
     };
   }
 
-  const [avis, publications, rdv, clients] = await Promise.all([
+  const [avis, publications, rdv, clients, suivi] = await Promise.all([
     repo.listReviewsForProfile(fiche.id),
     repo.listerPosts(fiche.id),
     repo.listerRendezVous(fiche.id),
     repo.listerClients(fiche.id),
+    suiviDesPositions(repo, fiche.id, entreprise.planId),
   ]);
 
   const profile: GoogleProfile = {
     business_name: fiche.businessName,
     city: fiche.city,
-    // Le mot-clé suivi viendra de rank_trackings quand la Geo-Grid tournera.
-    // En attendant, on compose le plus probable plutôt que d'afficher un vide.
-    keyword: `${resolveTradeOrDefault(entreprise.tradeType).court} ${fiche.city}`.trim(),
+    keyword:
+      suivi[0]?.motCle ??
+      `${resolveTradeOrDefault(entreprise.tradeType).court} ${fiche.city}`.trim(),
     ai_auto_reply: fiche.aiAutoReply,
     google_connected: Boolean(fiche.googleAccessTokenEnc),
-    best_rank: fiche.bestPosition ?? 0,
+    best_rank: suivi[0]?.historique[0]?.meilleure ?? 0,
   };
 
   return {
@@ -233,6 +249,8 @@ export async function chargerTableauDeBord(
       name: c.name,
       dernierAvisDemande: c.dernierAvisDemande?.toISOString() ?? null,
       dernierRendezVous: c.dernierRendezVous?.toISOString() ?? null,
+      avisPrevuLe: c.avisPrevuLe?.toISOString() ?? null,
+      avisNonEnvoye: c.avisNonEnvoye,
       desabonne: c.desabonne,
     })),
     qrCode: fiche.placeId
@@ -243,11 +261,14 @@ export async function chargerTableauDeBord(
           place_id: fiche.placeId,
         }
       : null,
+    suivi,
+    motsClesMax: motsClesMax(entreprise.planId),
+    avisAutomatique: fiche.avisAutomatique,
     sansFiche: false,
     joursEssai: verdict.joursRestants,
     accesOuvert: verdict.ok,
     messageAcces: !verdict.ok && verdict.motif ? messageBlocage(verdict.motif) : null,
-    googleDisponible: googleConfigure(),
+    googleDisponible: googleOuvert(),
     messageQuotaSms,
     estAdmin,
   };

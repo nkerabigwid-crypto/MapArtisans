@@ -38,7 +38,7 @@ export default function GeoGridCard({ geoGrid }: GeoGridCardProps) {
 
       {geoGrid.points.length === 0 ? (
         <div className="empty-state">
-          Premier scan en cours — les résultats arrivent sous 48h.
+          Premier relevé en cours. Votre position s&apos;affiche ici dans quelques minutes.
         </div>
       ) : (
         <>
@@ -81,8 +81,8 @@ export default function GeoGridCard({ geoGrid }: GeoGridCardProps) {
 
                         {(status === "warn" || status === "bad") && (
                           <div className="geo-pop-action">
-                            MapArtisans publiera un post ciblé sur ce secteur pour remonter votre
-                            position.
+                            Des avis récents et une fiche à jour aident à remonter. Demandez leur avis
+                            à vos clients de ce secteur.
                           </div>
                         )}
                       </Popover.Popup>
@@ -107,7 +107,7 @@ export default function GeoGridCard({ geoGrid }: GeoGridCardProps) {
               Au-delà
             </span>
           </div>
-          <p className="geo-hint">Touchez un point pour voir qui vous devance.</p>
+          <p className="geo-hint">Touchez un point pour voir votre place dans ce secteur.</p>
         </>
       )}
     </div>

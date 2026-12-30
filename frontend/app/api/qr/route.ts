@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { generateReviewQr } from "@/lib/server/qr";
-import { qrCode } from "@/lib/data";
+import { getRepo } from "@/lib/server/repo";
+import { verifySession, sessionCookie } from "@/lib/server/session";
 
 export const runtime = "nodejs";
 
@@ -20,15 +21,18 @@ export const runtime = "nodejs";
  * codes ouvert, utilisable par n'importe qui pour fabriquer des liens d'avis
  * vers n'importe quelle fiche. La fiche vient donc du serveur.
  *
- * Aujourd'hui elle vient des données de démonstration : tant que l'OAuth Google
- * n'est pas branché, aucune fiche réelle n'a de place_id. Le jour où il l'est,
- * seule la ligne ci-dessous change — on lit la session, puis la fiche de
- * l'utilisateur.
+ * La fiche est celle de la SESSION. Elle venait auparavant des données de
+ * démonstration — le siège de Google à Sydney — pour tout le monde : un artisan
+ * aurait imprimé sur sa camionnette un code menant à la fiche d'un autre.
  */
 export async function GET(request: NextRequest) {
-  const placeId = qrCode.place_id;
+  const session = await verifySession(request.cookies.get(sessionCookie.name)?.value);
+  if (!session) return new NextResponse("Connectez-vous d'abord.", { status: 401 });
+
+  const [fiche] = await getRepo().listProfilesForUser(session.uid);
+  const placeId = fiche?.placeId;
   if (!placeId) {
-    return new NextResponse("Fiche Google pas encore connectee.", { status: 409 });
+    return new NextResponse("Fiche Google pas encore rattachee.", { status: 409 });
   }
 
   const svg = await generateReviewQr(placeId);
@@ -37,9 +41,9 @@ export async function GET(request: NextRequest) {
   return new NextResponse(svg, {
     headers: {
       "content-type": "image/svg+xml; charset=utf-8",
-      // Le QR est une fonction pure de l'URL d'avis : il ne change que si la
-      // fiche change. Un cache long évite de le recalculer à chaque affichage.
-      "cache-control": "private, max-age=3600",
+      // Jamais en cache : la même adresse sert un code différent à chaque
+      // compte, et deux comptes peuvent partager un navigateur.
+      "cache-control": "private, no-store",
       ...(telecharger
         ? { "content-disposition": `attachment; filename="qr-code-avis.svg"` }
         : {}),

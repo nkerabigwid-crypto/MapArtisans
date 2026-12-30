@@ -21,7 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "MapArtisans — Visibilité Google Maps",
     short_name: "MapArtisans",
     description:
-      "Réponses aux avis, collecte d'avis et suivi de position sur Google Maps, pour les artisans et professionnels du transport.",
+      "Collecte d'avis et suivi de position sur Google Maps, pour tous les métiers locaux.",
     start_url: "/tableau-de-bord",
     // `standalone` retire la barre d'adresse : l'artisan qui lance depuis son
     // écran d'accueil ne voit plus de navigateur, seulement son tableau de bord.

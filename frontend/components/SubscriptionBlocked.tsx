@@ -23,8 +23,8 @@ interface SubscriptionBlockedProps {
  */
 export default function SubscriptionBlocked({ company, onReactivate }: SubscriptionBlockedProps) {
   const stopped = [
-    "les réponses automatiques à vos avis",
-    "la publication de vos posts",
+    "les demandes d'avis à vos clients",
+    "vos publications de la semaine",
     "le suivi de votre position sur Maps",
   ];
 
@@ -61,8 +61,8 @@ export default function SubscriptionBlocked({ company, onReactivate }: Subscript
                 Réactiver pour {formatPlanLabel(company)} ?
               </AlertDialog.Title>
               <AlertDialog.Description className="confirm-body">
-                Le prélèvement reprend aujourd&apos;hui. Vos avis et vos posts repartent sous
-                24 heures.
+                Le prélèvement reprend aujourd&apos;hui. Les demandes d&apos;avis et les relevés
+                de position repartent aussitôt.
               </AlertDialog.Description>
               <div className="confirm-actions">
                 <AlertDialog.Close className="btn secondary">Annuler</AlertDialog.Close>

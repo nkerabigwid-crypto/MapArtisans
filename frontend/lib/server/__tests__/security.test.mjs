@@ -697,7 +697,7 @@ describe("Liste des métiers", () => {
   before(async () => { trades = await import("../../trades.ts"); });
 
   test("le transport figure bien dans la liste", () => {
-    // La page d'accueil promet « artisans ET professionnels du transport ».
+    // La page d'accueil s'adresse à tous les métiers locaux, transport compris.
     // Le formulaire ne proposait pas Taxi : un chauffeur convaincu par la page
     // arrivait sur un choix qui ne le mentionnait nulle part.
     for (const attendu of ["taxi", "vtc", "garage", "coiffeur"]) {
@@ -856,13 +856,14 @@ describe("Balisage Schema.org du site artisan", () => {
     }
   });
 
-  test("les 20 métiers ont un type Schema.org valide", () => {
+  test("chaque métier a un type Schema.org valide", () => {
     // Un type inventé rend tout le balisage invalide. Ceux-ci existent tous
     // dans le vocabulaire schema.org.
     const valides = new Set([
       "Plumber", "Electrician", "HVACBusiness", "Locksmith", "RoofingContractor",
       "HousePainter", "GeneralContractor", "TaxiService", "AutoRepair",
-      "AutoBodyShop", "HairSalon", "BeautySalon", "LocalBusiness",
+      "AutoBodyShop", "HairSalon", "BeautySalon", "LocalBusiness", "Restaurant",
+      "Bakery", "LodgingBusiness", "Florist", "MovingCompany",
     ]);
     for (const t of trades.TRADES) {
       const ld = schema.buildLocalBusinessJsonLd({ ...base, tradeType: t.value });
