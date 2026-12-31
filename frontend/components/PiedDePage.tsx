@@ -20,7 +20,7 @@ export default function PiedDePage() {
         <div className="pdp-marque">
           <Logo taille={1.2} />
           <p className="pdp-baseline">
-            Avis Google et position sur Maps, pour tous les métiers locaux.
+            Référencement local sur Google Maps : vos avis et votre position.
             Suisse, France, Belgique, Luxembourg, Canada, Monaco.
           </p>
         </div>

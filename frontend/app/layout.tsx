@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     locale: "fr_CH",
     siteName: "MapArtisans",
     url: SITE_URL,
-    title: "MapArtisans — Vos avis Google et votre position sur Maps",
+    title: "MapArtisans — Référencement local et SEO local sur Google Maps",
     description:
       "Pour tous les métiers locaux qui dépendent de leur place sur Google Maps. Demandes d'avis automatiques, suivi de position, rapport SMS chaque semaine.",
   },
@@ -58,7 +58,7 @@ export const metadata: Metadata = {
   // affiche une vignette vide, ce qui fait douter du sérieux du service.
   twitter: {
     card: "summary_large_image",
-    title: "MapArtisans — Visibilité Google Maps",
+    title: "MapArtisans — Référencement local et SEO local sur Google Maps",
     description: "Demandes d'avis automatiques et suivi de position, pour tous les métiers locaux.",
   },
   robots: { index: true, follow: true },

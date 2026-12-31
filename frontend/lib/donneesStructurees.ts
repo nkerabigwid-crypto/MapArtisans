@@ -69,7 +69,7 @@ export function donneesAccueil() {
         url: SITE_URL,
         publisher: { "@id": `${SITE_URL}/#organisation` },
         description:
-          "Visibilité sur Google Maps pour tous les métiers locaux : demandes d'avis par " +
+          "Référencement local (SEO local) sur Google Maps pour tous les métiers locaux : demandes d'avis par " +
           "SMS aux clients servis, publications préparées chaque semaine, suivi de position " +
           "quartier par quartier.",
         offers: PLANS.map((p) => ({

@@ -5,7 +5,7 @@ import { FAQ_PUBLIQUE, toutesLesQuestions, texteBrut } from "@/lib/faqPublique";
 import EntetePublic from "@/components/EntetePublic";
 
 export const metadata: Metadata = {
-  title: "Questions fréquentes sur Google Maps — MapArtisans",
+  title: "Référencement local et Google Maps : vos questions — MapArtisans",
   description:
     "Pourquoi vous n'apparaissez pas dans les résultats locaux, combien d'entreprises Google affiche, ce qui est autorisé pour récolter des avis. Réponses vérifiées, sources officielles.",
   alternates: { canonical: "/questions" },
@@ -56,7 +56,7 @@ export default function QuestionsPage() {
       <EntetePublic />
 
       <section className="lp-section qa-tete">
-        <h1 className="lp-h2">Vos questions sur Google Maps</h1>
+        <h1 className="lp-h2">Vos questions sur le référencement local et Google&nbsp;Maps</h1>
         <p className="lp-lede">
           Ce que les artisans nous demandent le plus souvent. Les réponses sont vérifiables —
           y compris celles qui contredisent ce qu&apos;on vous a peut-être promis ailleurs.

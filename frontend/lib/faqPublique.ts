@@ -116,6 +116,15 @@ export const FAQ_PUBLIQUE: SectionFaq[] = [
     titre: "Le référencement local en pratique",
     questions: [
       {
+        question: "SEO local et référencement local, quelle différence ?",
+        reponse:
+          "<p>Aucune. Ce sont deux noms pour le même travail : aider les clients proches de " +
+          "vous à vous trouver sur Google Maps et dans les résultats locaux.</p>" +
+          "<p>Cela passe surtout par une fiche Google complète, des avis réguliers et des " +
+          "coordonnées identiques partout. Le SEO d'un site internet est un autre travail : il " +
+          "porte sur les pages du site.</p>",
+      },
+      {
         question: "Faut-il un site internet quand on a déjà une fiche Google ?",
         reponse:
           "<p>Pas indispensable pour apparaître, mais utile. Un site cohérent avec votre " +

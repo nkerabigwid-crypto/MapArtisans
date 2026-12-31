@@ -15,9 +15,11 @@ import EntetePublic from "@/components/EntetePublic";
 import { donneesAccueil } from "@/lib/donneesStructurees";
 
 export const metadata: Metadata = {
-  title: "MapArtisans — Vos avis Google et votre position sur Maps",
+  // Les mots que tape celui qui cherche ce service : ils n'étaient nulle part
+  // sur la page (Déo, 31.12.2026).
+  title: "Référencement local et SEO local sur Google Maps — MapArtisans",
   description:
-    "Pour tous les métiers locaux qui dépendent de leur place sur Google Maps. MapArtisans vous aide à récolter des avis rapidement et suit votre position, quartier par quartier.",
+    "Le SEO local pour les métiers qui dépendent de Google Maps : avis demandés automatiquement, position suivie quartier par quartier. Audit gratuit, sans compte.",
 };
 
 
@@ -75,6 +77,10 @@ const FAQ = [
     a: "Oui. Nous n'utilisons que les services officiels de Google, et jamais votre mot de passe. La demande d'avis part à tous vos clients, sans tri selon leur satisfaction : c'est ce que Google exige.",
   },
   {
+    q: "Faites-vous le SEO de mon site internet ?",
+    a: "Nous faisons le SEO local, aussi appelé référencement local : votre fiche Google, vos avis et votre position sur Maps. Nous ne modifions pas votre site internet et nous n'écrivons pas d'articles.",
+  },
+  {
     q: "Puis-je annuler à tout moment ?",
     a: "Oui, en un clic depuis vos réglages. Sans frais de sortie. L'abonnement reste actif jusqu'à la fin du mois ou de l'année déjà payés.",
   },
@@ -120,6 +126,15 @@ export default function LandingPage() {
           height={22}
           cr={1}
         />
+        <BlurFade delay={0.05} inView>
+          <ul className="lp-mots">
+            {["Référencement local", "SEO local", "Google Maps"].map((mot) => (
+              <li key={mot} className="lp-label">
+                {mot}
+              </li>
+            ))}
+          </ul>
+        </BlurFade>
         <BlurFade delay={0.12} inView>
           <h1 className="lp-h1">
             Nous vous aidons à améliorer{" "}
@@ -128,8 +143,9 @@ export default function LandingPage() {
         </BlurFade>
         <BlurFade delay={0.2} inView>
           <p className="lp-sub">
-            Récoltez vos avis Google et suivez votre position chaque semaine, pendant que vous
-            travaillez. Conçu pour tous les métiers locaux qui dépendent de leur place sur Google.
+            Le <strong>référencement local</strong>, ou <strong>SEO local</strong>, pour tous les
+            métiers qui dépendent de leur place sur <strong>Google&nbsp;Maps</strong>. Récoltez vos
+            avis et suivez votre position chaque semaine, pendant que vous travaillez.
           </p>
         </BlurFade>
         <BlurFade delay={0.28} inView>
@@ -261,7 +277,7 @@ export default function LandingPage() {
       <section className="lp-section" id="fonctionnalites">
         <BlurFade delay={0.05} inView>
           <p className="lp-label">Ce que fait MapArtisans</p>
-          <h2 className="lp-h2">Quatre choses, faites sans vous.</h2>
+          <h2 className="lp-h2">SEO local et Google&nbsp;Maps : ce que nous faisons pour vous.</h2>
         </BlurFade>
         <div className="lp-features">
           {FEATURES.map((f, i) => (

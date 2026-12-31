@@ -54,7 +54,7 @@ export default function Image() {
         </div>
 
         <div style={{ fontSize: 30, color: "#4c5160", marginTop: 38, display: "flex" }}>
-          Vos avis et votre position, pour tous les métiers locaux
+          Référencement local · SEO local · Google Maps
         </div>
       </div>
     ),

@@ -36,7 +36,7 @@ export default function FormulaireAudit({
     <div className="audit">
       <header className="audit-head">
         <div>
-          <div className="audit-eyebrow">Audit de visibilité Google Maps</div>
+          <div className="audit-eyebrow">Audit SEO local et Google Maps</div>
           <h1 className="audit-title">Où vous trouve-t-on, quartier par quartier ?</h1>
           <div className="audit-sub">
             Gratuit, sans compte. Position mesurée en direct sur Google, puis trois questions

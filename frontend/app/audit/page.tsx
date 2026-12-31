@@ -9,6 +9,7 @@ import { auditPublic, QuotaAuditDepasse } from "@/lib/server/tracking/audit";
 import { EtablissementIntrouvable } from "@/lib/server/tracking/resoudre";
 import { mesurerVisibiliteIa, nettoyerSaisie } from "@/lib/server/tracking/visibiliteIa";
 import FormulaireAudit from "@/components/FormulaireAudit";
+import { metadonneesAudit } from "@/lib/metadonneesAudit";
 
 /** node:crypto et Redis : cette page fait un vrai relevé côté serveur. */
 export const runtime = "nodejs";
@@ -16,10 +17,21 @@ export const runtime = "nodejs";
  *  porte aussi le quota. Un cache de page court-circuiterait le compteur. */
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Audit de visibilité — MapArtisans",
-  robots: { index: false, follow: false },
-};
+type Parametres = Promise<Record<string, string | string[] | undefined>>;
+
+function lireParametre(params: Awaited<Parametres>, cle: string): string {
+  const v = params[cle];
+  return (Array.isArray(v) ? v[0] : v)?.trim() || "";
+}
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Parametres;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  return metadonneesAudit(lireParametre(params, "nom"), lireParametre(params, "ville"));
+}
 
 /**
  * Audit de visibilité, imprimable en PDF.
@@ -124,13 +136,10 @@ async function SectionIa(demande: {
 export default async function AuditPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Parametres;
 }) {
   const params = await searchParams;
-  const lire = (c: string) => {
-    const v = params[c];
-    return (Array.isArray(v) ? v[0] : v)?.trim() || "";
-  };
+  const lire = (c: string) => lireParametre(params, c);
   const nom = lire("nom");
   const ville = lire("ville");
   const metier = nettoyerSaisie(lire("metier"));
