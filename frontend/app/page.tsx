@@ -122,16 +122,14 @@ export default function LandingPage() {
         />
         <BlurFade delay={0.12} inView>
           <h1 className="lp-h1">
-            Récoltez vos avis Google,
-            <br />
-            <span className="lp-accent">suivez votre position</span>.
+            Nous vous aidons à améliorer{" "}
+            <span className="lp-accent">votre visibilité sur Google&nbsp;Maps</span>.
           </h1>
         </BlurFade>
         <BlurFade delay={0.2} inView>
           <p className="lp-sub">
-            Conçu pour tous les métiers locaux qui dépendent de leur place sur Google Maps.
-            MapArtisans vous aide à récolter des avis rapidement et suit votre position, pendant
-            que vous travaillez.
+            Récoltez vos avis Google et suivez votre position chaque semaine, pendant que vous
+            travaillez. Conçu pour tous les métiers locaux qui dépendent de leur place sur Google.
           </p>
         </BlurFade>
         <BlurFade delay={0.28} inView>

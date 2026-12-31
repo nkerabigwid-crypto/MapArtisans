@@ -12,7 +12,7 @@ import { ImageResponse } from "next/og";
  * Générée à la construction, pas à chaque requête : le contenu ne dépend de
  * rien de dynamique.
  */
-export const alt = "MapArtisans — récoltez vos avis Google, suivez votre position";
+export const alt = "MapArtisans — nous vous aidons à améliorer votre visibilité sur Google Maps";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -47,14 +47,14 @@ export default function Image() {
         </div>
 
         <div style={{ fontSize: 62, fontWeight: 700, color: "#141821", lineHeight: 1.12 }}>
-          Récoltez vos avis Google,
+          Nous vous aidons à améliorer
         </div>
         <div style={{ fontSize: 62, fontWeight: 700, color: "#7c3aed", lineHeight: 1.12 }}>
-          suivez votre position.
+          votre visibilité sur Google Maps.
         </div>
 
         <div style={{ fontSize: 30, color: "#4c5160", marginTop: 38, display: "flex" }}>
-          Pour tous les métiers locaux présents sur Google Maps
+          Vos avis et votre position, pour tous les métiers locaux
         </div>
       </div>
     ),
