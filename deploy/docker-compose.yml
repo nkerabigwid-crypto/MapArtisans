@@ -166,7 +166,11 @@ services:
       FAL_KEY: ${FAL_KEY:-}
       # Publication de la semaine : ecrite par OpenAI, envoyee par e-mail. Sans
       # ces trois lignes elle echouerait ici alors que tout marche sur le site.
+      # La meme cle pose les questions de « Visibilite IA », environ 0.50 USD par
+      # client et par mois.
       OPENAI_API_KEY: ${OPENAI_API_KEY}
+      # Plafond des audits publics : lu par le meme module, sans effet ici.
+      AUDIT_IA_PLAFOND_JOUR: ${AUDIT_IA_PLAFOND_JOUR:-30}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
     depends_on:

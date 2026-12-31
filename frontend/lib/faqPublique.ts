@@ -154,6 +154,16 @@ export const FAQ_PUBLIQUE: SectionFaq[] = [
     titre: "MapArtisans",
     questions: [
       {
+        question: "ChatGPT parle-t-il de mon entreprise ?",
+        reponse:
+          "<p>L'audit gratuit vous le dit : nous posons trois questions à l'IA d'OpenAI, " +
+          "l'éditeur de ChatGPT, comme le ferait un client, et nous regardons si votre nom sort. " +
+          "À partir de la formule Essentiel, nous recommençons chaque semaine et vous voyez le " +
+          "total du mois.</p>" +
+          "<p>Personne ne peut vous garantir d'être cité, et l'IA change de réponse d'une fois à " +
+          "l'autre. Ce que vous voyez dans votre propre application peut donc être différent.</p>",
+      },
+      {
         question: "Comment fonctionne la demande d'avis automatique ?",
         reponse:
           "<p>Vous notez les clients que vous venez de servir : un nom et un numéro de " +

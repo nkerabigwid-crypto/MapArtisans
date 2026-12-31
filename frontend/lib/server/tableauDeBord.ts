@@ -11,6 +11,7 @@ import { accesAutorise, messageBlocage } from "@/lib/server/essai";
 import { autoriserEnvoi, messageApproche } from "@/lib/server/sms/quota";
 import { googleOuvert } from "@/lib/server/google/oauth";
 import { suiviDesPositions } from "@/lib/server/tracking/suivi";
+import { etatVisibiliteIa } from "@/lib/server/tracking/suiviVisibiliteIa";
 import type {
   Company,
   GoogleProfile,
@@ -20,6 +21,7 @@ import type {
   PlanId,
   Country,
   EtatAssistant,
+  EtatVisibiliteIa,
   SuiviMotCle,
 } from "@/lib/data";
 
@@ -78,6 +80,8 @@ export interface DonneesTableauDeBord {
   suivi: SuiviMotCle[];
   /** Combien la formule permet d'en suivre. */
   motsClesMax: number;
+  /** L'IA cite-t-elle l'entreprise ? `null` si la formule ne le comprend pas. */
+  visibiliteIa: EtatVisibiliteIa | null;
   /** La demande d'avis part-elle toute seule après un rendez-vous honoré ? */
   avisAutomatique: boolean;
   /** Le client nous a confié la publication de ses réponses. */
@@ -205,6 +209,7 @@ export async function chargerTableauDeBord(
       clients: [],
       suivi: [],
       motsClesMax: motsClesMax(entreprise.planId),
+      visibiliteIa: null,
       avisAutomatique: true,
       avisGeres: false,
       emailGestion,
@@ -220,7 +225,7 @@ export async function chargerTableauDeBord(
     };
   }
 
-  const [avis, publications, rdv, clients, suivi, reglages, faq] = await Promise.all([
+  const [avis, publications, rdv, clients, suivi, reglages, faq, visibiliteIa] = await Promise.all([
     repo.listReviewsForProfile(fiche.id),
     repo.listerPosts(fiche.id),
     repo.listerRendezVous(fiche.id),
@@ -228,6 +233,7 @@ export async function chargerTableauDeBord(
     suiviDesPositions(repo, fiche.id, entreprise.planId),
     repo.findAssistantSettingsForUser(userId, fiche.id),
     repo.listerFaqAssistant(fiche.id),
+    etatVisibiliteIa(repo, fiche, entreprise),
   ]);
 
   const profile: GoogleProfile = {
@@ -297,6 +303,7 @@ export async function chargerTableauDeBord(
       : null,
     suivi,
     motsClesMax: motsClesMax(entreprise.planId),
+    visibiliteIa,
     avisAutomatique: fiche.avisAutomatique,
     avisGeres: Boolean(fiche.gestionnaireDepuis),
     emailGestion,

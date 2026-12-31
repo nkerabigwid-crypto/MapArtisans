@@ -52,7 +52,7 @@ const POUR_QUI: Record<PlanId, string> = {
   basique:
     "Votre fiche Google créée ou mise à jour au départ. Vos clients servis reçoivent la demande d'avis tout seuls, et chaque avis reçoit sa réponse après votre OK. Une recherche suivie, un SMS chaque semaine.",
   essentiel:
-    "Tout Basique, plus un assistant virtuel qui répond à vos clients, cinq recherches suivies, un an d'historique et le QR code.",
+    "Tout Basique, plus un assistant virtuel qui répond à vos clients, cinq recherches suivies, un an d'historique, le QR code, et l'IA interrogée chaque semaine pour voir si elle vous cite.",
   professionnel:
     "Tout Essentiel, plus votre fiche Google et vos réseaux sociaux gérés par nous toute l'année, et l'agenda en ligne.",
 };
@@ -103,7 +103,8 @@ async function SectionIa(demande: {
       </table>
       <p className="audit-legal">
         L&apos;IA ne répond pas deux fois la même chose : ce test donne une tendance, pas un
-        classement.
+        classement. Avec la formule Essentiel, nous reposons ces questions chaque semaine et vous
+        voyez le total du mois.
       </p>
     </>
   );

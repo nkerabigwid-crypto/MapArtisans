@@ -1243,6 +1243,71 @@ export const pgRepo: Repo = {
     return r.map((x) => ({ motCle: x.keyword, points: x.grid_points, le: x.tracked_at }));
   },
 
+  // --- Visibilité IA --------------------------------------------------------
+
+  async prendreFichesVisibiliteIa({ planIds, maintenant, relance, limite }) {
+    // SKIP LOCKED : deux planificateurs lancés par erreur poseraient deux fois
+    // les mêmes questions, donc les paieraient deux fois.
+    const r = await q<{
+      id: string; business_name: string; city: string; trade_type: string; country: string;
+    }>(
+      `UPDATE google_profiles g SET visibilite_ia_due_le = $3
+         FROM companies c
+        WHERE c.id = g.company_id
+          AND g.id IN (
+            SELECT p.id FROM google_profiles p
+              JOIN companies e ON e.id = p.company_id
+             WHERE e.plan_id = ANY($1)
+               AND btrim(coalesce(p.city, '')) <> ''
+               AND (p.visibilite_ia_due_le IS NULL OR p.visibilite_ia_due_le <= $2)
+               -- Même règle que accesAutorise(), voir listerMotsClesARelever.
+               AND (e.subscription_status = 'active'
+                    OR (e.subscription_status = 'trialing' AND e.trial_ends_at > $2)
+                    OR (e.subscription_status = 'past_due' AND e.grace_period_ends_at > $2))
+             ORDER BY p.visibilite_ia_due_le NULLS FIRST
+             LIMIT $4
+             FOR UPDATE OF p SKIP LOCKED
+          )
+        RETURNING g.id, g.business_name, g.city, c.trade_type, c.country`,
+      [planIds, maintenant, relance, limite],
+    );
+    return r.map((x) => ({
+      googleProfileId: x.id,
+      nom: x.business_name,
+      ville: x.city,
+      tradeType: x.trade_type,
+      pays: x.country,
+    }));
+  },
+
+  async enregistrerVisibiliteIa({ googleProfileId, reponses, le, prochaine }) {
+    // Les réponses et la prochaine échéance ensemble : même raison que
+    // enregistrerReleve.
+    await enTransaction(async (executer) => {
+      for (const r of reponses) {
+        await executer(
+          `INSERT INTO visibilite_ia (google_profile_id, question, citee, demandee_le)
+           VALUES ($1, $2, $3, $4)`,
+          [googleProfileId, r.question, r.citee, le],
+        );
+      }
+      await executer("UPDATE google_profiles SET visibilite_ia_due_le = $2 WHERE id = $1", [
+        googleProfileId,
+        prochaine,
+      ]);
+    });
+  },
+
+  async listerVisibiliteIa(googleProfileId, depuis) {
+    const r = await q<{ question: string; citee: boolean; demandee_le: Date }>(
+      `SELECT question, citee, demandee_le FROM visibilite_ia
+        WHERE google_profile_id = $1 AND demandee_le >= $2
+        ORDER BY demandee_le DESC, question`,
+      [googleProfileId, depuis],
+    );
+    return r.map((x) => ({ question: x.question, citee: x.citee, le: x.demandee_le }));
+  },
+
   // --- Demandes d'avis automatiques -----------------------------------------
 
   async programmerDemandeAvis(input) {

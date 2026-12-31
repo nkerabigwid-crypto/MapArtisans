@@ -283,6 +283,7 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
                 profileId={donnees.profileId}
                 suivi={donnees.suivi}
                 motsClesMax={donnees.motsClesMax}
+                visibiliteIa={donnees.visibiliteIa}
                 choisi={motCle}
                 onChoisir={setMotCle}
                 assistant={donnees.assistant}

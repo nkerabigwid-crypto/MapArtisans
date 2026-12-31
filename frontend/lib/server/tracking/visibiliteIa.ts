@@ -105,9 +105,9 @@ interface MorceauReponse {
   content?: { type: string; text?: string }[];
 }
 
-export type PoserQuestion = (question: string, ville: string) => Promise<string>;
+export type PoserQuestion = (question: string, ville: string, pays: string) => Promise<string>;
 
-const poserOpenAi: PoserQuestion = async (question, ville) => {
+const poserOpenAi: PoserQuestion = async (question, ville, pays) => {
   const cle = process.env.OPENAI_API_KEY;
   if (!cle) throw new Error("OPENAI_API_KEY absente");
   const r = await fetch(URL_API, {
@@ -129,7 +129,7 @@ const poserOpenAi: PoserQuestion = async (question, ville) => {
           search_context_size: "low",
           user_location: {
             type: "approximate",
-            country: "CH",
+            country: pays,
             city: ville,
             timezone: "Europe/Zurich",
           },
@@ -150,6 +150,24 @@ const poserOpenAi: PoserQuestion = async (question, ville) => {
   if (!texte) throw new Error("OpenAI : réponse vide");
   return texte;
 };
+
+/**
+ * Pose les trois questions et dit, pour chacune, si l'entreprise est citée.
+ *
+ * Les trois ou rien : « citée 0 fois sur 1 » passerait pour un vrai résultat.
+ */
+export async function interrogerIa(
+  demande: { metier: string; ville: string; pays?: string; formes: string[] },
+  poser: PoserQuestion = poserOpenAi,
+): Promise<ReponseIa[]> {
+  const ville = nettoyerSaisie(demande.ville);
+  return Promise.all(
+    questionsIa(demande.metier, demande.ville).map(async (question) => ({
+      question,
+      cite: estCite(await poser(question, ville, demande.pays ?? "CH"), demande.formes),
+    })),
+  );
+}
 
 function plafondDuJour(): number {
   const n = Number(process.env.AUDIT_IA_PLAFOND_JOUR ?? 30);
@@ -176,14 +194,7 @@ export async function mesurerVisibiliteIa(
       return { mesure: false, raison: "plafond" };
     }
 
-    const questions = questionsIa(demande.metier, demande.ville);
-    const poser = deps.poser ?? poserOpenAi;
-    // Les trois ou rien : « citée 0 fois sur 1 » passerait pour un vrai résultat.
-    const textes = await Promise.all(questions.map((q) => poser(q, nettoyerSaisie(demande.ville))));
-    const reponses = questions.map((question, i) => ({
-      question,
-      cite: estCite(textes[i], formes),
-    }));
+    const reponses = await interrogerIa({ ...demande, formes }, deps.poser);
     const resultat: ResultatIa = {
       mesure: true,
       reponses,

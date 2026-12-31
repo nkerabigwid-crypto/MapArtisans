@@ -3327,6 +3327,12 @@ a.btn { text-decoration: none; }
 .historique-table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
 .historique-table th { text-align: left; font-weight: 600; color: var(--ink-soft); padding: 0.4rem 0; }
 .historique-table td { border-top: 1px solid var(--line); padding: 0.5rem 0; }
+.ia-note { margin: 0.8rem 0 0; font-size: var(--t-sm); line-height: 1.5; color: var(--ink-soft); }
+.card > .ia-note:first-child { margin-top: 0; }
+.ia-questions { margin-top: 1rem; }
+.ia-questions td:last-child, .ia-questions th:last-child { text-align: right; padding-left: 1rem; white-space: nowrap; }
+.ia-oui { color: var(--status-good); font-weight: 700; }
+.ia-non { color: var(--ink-soft); }
 .motcle-form { margin-top: 0.8rem; }
 .motcle-ligne { display: flex; gap: 0.6rem; }
 .motcle-ligne .field-control { flex: 1; min-width: 0; }

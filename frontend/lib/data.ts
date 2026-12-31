@@ -225,6 +225,10 @@ export const PLANS: Plan[] = [
       "QR code à présenter sur vos devis, factures et véhicules",
       "Suivi Geo-Grid : 5 mots-clés",
       "Historique des positions sur 12 mois",
+      // Déo, 31.12.2026. On promet de MESURER, jamais d'être cité : personne ne
+      // décide de ce que répond une IA. Et pas « ChatGPT » dans le nom : OpenAI
+      // interdit ses marques dans un nom de fonction.
+      "Visibilité IA : chaque semaine, nous demandons à l'IA qui elle conseille pour votre métier dans votre ville, et vous voyez combien de fois c'est vous",
       "Support prioritaire",
       "Tout ce que contient Basique",
     ],
@@ -321,6 +325,22 @@ export interface EtatAssistant {
 /** L'assistant du site commence avec Essentiel (demandé par Déo le 30.12.2026). */
 export function assistantInclus(planId: string): boolean {
   return planId === "essentiel" || planId === "professionnel";
+}
+
+/** « Visibilité IA » commence avec Essentiel (Déo, 31.12.2026). Chaque question est payée. */
+export function visibiliteIaIncluse(planId: string): boolean {
+  return planId === "essentiel" || planId === "professionnel";
+}
+
+export interface EtatVisibiliteIa {
+  /** Ce qui empêche de mesurer. `nom` : il ne contient que le métier et la ville. */
+  empechement: "ville" | "metier" | "nom" | null;
+  /** `null` tant que l'IA n'a pas encore été interrogée. */
+  dernierLe: string | null;
+  /** Les questions du dernier passage. */
+  dernieres: { question: string; citee: boolean }[];
+  /** Total par mois (« 2027-01 »), le plus récent d'abord. */
+  mois: { mois: string; citations: number; total: number }[];
 }
 
 /**

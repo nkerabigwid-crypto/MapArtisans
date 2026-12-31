@@ -18,6 +18,7 @@ import { enqueueWeeklyReports } from "@/lib/server/queue/reportQueue";
 import { enqueueDueVideoPosts } from "@/lib/server/queue/videoQueue";
 import { releverGrille } from "@/lib/server/tracking/releve";
 import { summarizeScan, classifyScan } from "@/lib/server/tracking/geoGrid";
+import { releverVisibiliteIa } from "@/lib/server/tracking/suiviVisibiliteIa";
 import {
   INTERVALLE_TICK_MS,
   fenetreRapportHebdo,
@@ -168,6 +169,15 @@ async function tick() {
     // Après les avis et les rappels : ceux-ci sont rapides et attendus, le
     // relevé est long et personne ne l'attend devant un écran.
     await releverPositions(repo);
+
+    try {
+      const { releves, echecs } = await releverVisibiliteIa(repo);
+      if (releves + echecs > 0) {
+        console.log(`[planificateur] visibilité IA : ${releves} relevés, ${echecs} en échec`);
+      }
+    } catch (erreur) {
+      console.error("[planificateur] visibilité IA en échec :", erreur);
+    }
 
     if (fenetreRapportHebdo(new Date())) {
       const rapports = await enqueueWeeklyReports(repo);

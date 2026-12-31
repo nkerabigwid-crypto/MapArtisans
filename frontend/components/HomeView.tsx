@@ -1,12 +1,15 @@
 import GeoGridCard from "./GeoGridCard";
 import MotsCles from "./MotsCles";
+import VisibiliteIaCard from "./VisibiliteIaCard";
 import { ordinalFr } from "@/lib/format";
-import type { EtatAssistant, SuiviMotCle } from "@/lib/data";
+import type { EtatAssistant, EtatVisibiliteIa, SuiviMotCle } from "@/lib/data";
 
 interface HomeViewProps {
   profileId: string;
   suivi: SuiviMotCle[];
   motsClesMax: number;
+  /** `null` si la formule ne comprend pas ce suivi. */
+  visibiliteIa: EtatVisibiliteIa | null;
   /** Mot-clé affiché. Retombe sur le principal s'il n'est plus suivi. */
   choisi: string | null;
   onChoisir: (motCle: string) => void;
@@ -41,6 +44,7 @@ export default function HomeView({
   profileId,
   suivi,
   motsClesMax,
+  visibiliteIa,
   choisi,
   onChoisir,
   assistant,
@@ -132,6 +136,8 @@ export default function HomeView({
           </table>
         </details>
       )}
+
+      {visibiliteIa && <VisibiliteIaCard etat={visibiliteIa} />}
 
       <MotsCles
         profileId={profileId}

@@ -28,7 +28,7 @@ register(
   pathToFileURL("./"),
 );
 
-let repoMod, numero, avis, ratt, suivi, ia, conseil, hebdo, tdb;
+let repoMod, numero, avis, ratt, suivi, ia, suiviIa, conseil, hebdo, tdb;
 before(async () => {
   repoMod = await import("../repo.ts");
   numero = await import("../sms/numero.ts");
@@ -36,6 +36,7 @@ before(async () => {
   ratt = await import("../google/rattachement.ts");
   suivi = await import("../tracking/suivi.ts");
   ia = await import("../tracking/visibiliteIa.ts");
+  suiviIa = await import("../tracking/suiviVisibiliteIa.ts");
   conseil = await import("../../conseilFormule.ts");
   hebdo = await import("../publications/hebdo.ts");
   tdb = await import("../tableauDeBord.ts");
@@ -296,6 +297,114 @@ describe("L'IA parle-t-elle de vous ?", () => {
     const poser = async () => { throw new Error("panne"); };
     const r = await ia.mesurerVisibiliteIa(demande, { redis: fauxRedis(), poser });
     assert.deepEqual(r, { mesure: false, raison: "indisponible" });
+  });
+});
+
+describe("Visibilité IA suivie chaque semaine", () => {
+  const JOUR = 24;
+  /** Un client Essentiel nommé « Plomberie Dubuis », à Sion. */
+  async function client(planId = "essentiel", nom = "Plomberie Dubuis", tradeType = "plombier") {
+    const repo = repoMod.getRepo();
+    const u = await repo.createUser(`${nom}@exemple.test`, "mot-de-passe-long-12");
+    await repo.createCompany({ userId: u.id, companyName: nom, tradeType, country: "CH" });
+    const c = await repo.findCompanyForUser(u.id);
+    const p = await ratt.proposerFiche(c, { nom, ville: "Sion" }, {
+      resoudre: async () => ({ placeId: `ChIJ${nom}`, nom, adresse: "Rue 1", latitude: 46.2, longitude: 7.3 }),
+    });
+    const fiche = await ratt.rattacherFiche(repo, c, p.jeton, "");
+    await repo.majAbonnement({ userId: u.id, planId, statut: "active" });
+    return { repo, u, fiche, c: await repo.findCompanyForUser(u.id) };
+  }
+  /** Compte les questions par fiche : les comptes de démonstration en reçoivent aussi. */
+  function robot(reponse) {
+    const posees = [];
+    return { posees, poser: async (question, ville) => { posees.push({ question, ville }); return reponse(posees.length); } };
+  }
+  /** Vide la file : deux fiches par passage, comme le planificateur. */
+  async function passages(repo, deps) {
+    for (let i = 0; i < 5; i++) await suiviIa.releverVisibiliteIa(repo, deps);
+  }
+  const aSion = (posees) => posees.filter((p) => p.ville === "Sion").length;
+
+  test("trois questions par semaine, pas une de plus", async () => {
+    const { repo } = await client();
+    const r = robot(() => "Plomberie Dubuis");
+    await passages(repo, { poser: r.poser, maintenant: MARDI_10H });
+    await passages(repo, { poser: r.poser, maintenant: heures(MARDI_10H, 6 * JOUR) });
+    assert.equal(aSion(r.posees), 3);
+    await passages(repo, { poser: r.poser, maintenant: heures(MARDI_10H, 7 * JOUR) });
+    assert.equal(aSion(r.posees), 6);
+  });
+
+  test("Basique et les comptes arrêtés ne déclenchent aucune question payée", async () => {
+    const a = await client("basique", "Sanitaire Rey");
+    const b = await client("essentiel", "Sanitaire Bonvin");
+    await b.repo.majAbonnement({ userId: b.u.id, statut: "canceled" });
+    const r = robot(() => "rien");
+    await passages(a.repo, { poser: r.poser, maintenant: MARDI_10H });
+    assert.equal(aSion(r.posees), 0);
+    assert.equal(await suiviIa.etatVisibiliteIa(a.repo, a.fiche, a.c), null);
+  });
+
+  test("une panne n'enregistre rien et n'est pas repayée avant le lendemain", async () => {
+    const { repo, fiche, c } = await client();
+    const panne = robot(() => { throw new Error("panne"); });
+    await passages(repo, { poser: panne.poser, maintenant: MARDI_10H });
+    assert.equal(aSion(panne.posees), 3);
+    assert.deepEqual((await suiviIa.etatVisibiliteIa(repo, fiche, c, MARDI_10H)).mois, []);
+    const r = robot(() => "Plomberie Dubuis");
+    await passages(repo, { poser: r.poser, maintenant: heures(MARDI_10H, JOUR) });
+    assert.equal(aSion(r.posees), 3);
+  });
+
+  test("le client voit un total par mois, et le mois est celui de la Suisse", async () => {
+    const { repo, fiche, c } = await client();
+    // 31 janvier 23 h 30 à Londres : déjà le 1er février à Sion.
+    for (const [quand, texte] of [
+      ["2027-01-12T09:00:00Z", "Plomberie Dubuis"],
+      ["2027-01-20T09:00:00Z", "Personne"],
+      ["2027-01-31T23:30:00Z", "Personne"],
+    ]) {
+      await passages(repo, { poser: async () => texte, maintenant: new Date(quand) });
+    }
+    const e = await suiviIa.etatVisibiliteIa(repo, fiche, c, new Date("2027-02-02T09:00:00Z"));
+    assert.deepEqual(e.mois, [
+      { mois: "2027-02", citations: 0, total: 3 },
+      { mois: "2027-01", citations: 3, total: 6 },
+    ]);
+    assert.equal(e.dernieres.length, 3);
+    assert.ok(e.dernieres.every((d) => !d.citee));
+  });
+
+  test("un nom générique n'est pas mesuré, et l'écran dit pourquoi", async () => {
+    const { repo, fiche, c } = await client("essentiel", "Plombier Sion");
+    const r = robot(() => "Plombier Sion");
+    await passages(repo, { poser: r.poser, maintenant: MARDI_10H });
+    assert.equal(aSion(r.posees), 0);
+    assert.equal((await suiviIa.etatVisibiliteIa(repo, fiche, c)).empechement, "nom");
+  });
+
+  test("le métier « Autre » vient du mot-clé, jamais du mot « Autre »", async () => {
+    assert.equal(suiviIa.metierPourIa("autre", "tapissier Sion", "Sion"), "tapissier");
+    assert.equal(suiviIa.metierPourIa("autre", null, "Sion"), "");
+    const { repo, fiche, c } = await client("essentiel", "Maison Favre", "autre");
+    assert.equal((await suiviIa.etatVisibiliteIa(repo, fiche, c)).empechement, "metier");
+    await repo.creerMotCleSuivi(fiche.id, "tapissier sion");
+    const r = robot(() => "rien");
+    await passages(repo, { poser: r.poser, maintenant: MARDI_10H });
+    assert.equal(aSion(r.posees), 3);
+    for (const q of r.posees.filter((p) => p.ville === "Sion")) {
+      assert.match(q.question, /tapissier/);
+      assert.doesNotMatch(q.question, /autre|Favre/i, "ni « Autre », ni le nom du client");
+    }
+  });
+
+  test("on promet de mesurer, jamais d'être cité, et pas « ChatGPT » dans le nom", async () => {
+    const { PLANS } = await import("../../data.ts");
+    const lignes = (id) => PLANS.find((p) => p.id === id).features.filter((f) => /Visibilité IA/.test(f));
+    assert.equal(lignes("essentiel").length, 1);
+    assert.equal(lignes("basique").length, 0);
+    assert.doesNotMatch(lignes("essentiel")[0], /garanti|assur|ChatGPT|GPT/i);
   });
 });
 

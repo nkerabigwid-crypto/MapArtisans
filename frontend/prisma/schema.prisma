@@ -216,12 +216,15 @@ model GoogleProfile {
   autoReviewRequest  Boolean  @default(true) @map("auto_review_request")
   /// Le client nous a ajoutés comme gestionnaire de sa fiche (migration 033).
   gestionnaireDepuis DateTime? @map("gestionnaire_depuis") @db.Timestamptz(6)
+  /// Prochain passage « Visibilité IA », repoussé avant de payer (migration 037).
+  visibiliteIaDueLe  DateTime? @map("visibilite_ia_due_le") @db.Timestamptz(6)
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   company          Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
   reviews          Review[]
   posts            Post[]
   rankTrackings    RankTracking[]
+  visibiliteIa     VisibiliteIa[]
   qrCodes          QrCode[]
   competitorFlags  CompetitorFlag[]
 
@@ -316,6 +319,21 @@ model RankTracking {
   @@index([googleProfileId])
   @@index([googleProfileId, keyword, trackedAt])
   @@map("rank_trackings")
+}
+
+/// « Visibilité IA » : une question posée à l'IA, et si l'entreprise y était citée.
+/// Ni la réponse ni les entreprises citées ne sont gardées (migration 037).
+model VisibiliteIa {
+  id              String   @id @default(uuid()) @db.Uuid
+  googleProfileId String   @map("google_profile_id") @db.Uuid
+  question        String
+  citee           Boolean
+  demandeeLe      DateTime @default(now()) @map("demandee_le") @db.Timestamptz(6)
+
+  googleProfile GoogleProfile @relation(fields: [googleProfileId], references: [id], onDelete: Cascade)
+
+  @@index([googleProfileId, demandeeLe])
+  @@map("visibilite_ia")
 }
 
 // ---------------------------------------------------------------------------

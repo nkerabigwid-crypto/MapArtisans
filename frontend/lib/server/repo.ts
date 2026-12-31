@@ -164,6 +164,22 @@ export interface MotCleARelever {
   pays: string;
 }
 
+/** Une fiche dont il faut demander à l'IA si elle la cite. */
+export interface FichePourVisibiliteIa {
+  googleProfileId: string;
+  nom: string;
+  ville: string;
+  tradeType: string;
+  pays: string;
+}
+
+/** Une question posée à l'IA, et si l'entreprise était dans la réponse. */
+export interface QuestionIaRecord {
+  question: string;
+  citee: boolean;
+  le: Date;
+}
+
 export interface StatistiquesAdmin {
   // --- Abonnements. Ce sont les chiffres qu'on regarde le matin.
   /** Comptes qui PAIENT : `active` ou `past_due`. */
@@ -751,6 +767,30 @@ export interface Repo {
   /** Relevés de cette fiche depuis une date, le plus récent d'abord. */
   listerReleves(googleProfileId: string, depuis: Date): Promise<ReleveRecord[]>;
 
+  // --- Visibilité IA. Voir migration 037.
+  /**
+   * Réserve les fiches dont le relevé est dû, et repousse leur échéance à
+   * `relance` dans la même opération. Chaque question est payée : une panne de
+   * l'IA ne doit pas être refacturée à chaque passage du planificateur.
+   */
+  prendreFichesVisibiliteIa(input: {
+    planIds: string[];
+    maintenant: Date;
+    relance: Date;
+    limite: number;
+  }): Promise<FichePourVisibiliteIa[]>;
+
+  /** Enregistre les réponses d'un passage et fixe le suivant. Liste vide permise. */
+  enregistrerVisibiliteIa(input: {
+    googleProfileId: string;
+    reponses: { question: string; citee: boolean }[];
+    le: Date;
+    prochaine: Date;
+  }): Promise<void>;
+
+  /** Questions posées depuis une date, les plus récentes d'abord. */
+  listerVisibiliteIa(googleProfileId: string, depuis: Date): Promise<QuestionIaRecord[]>;
+
   // --- Demandes d'avis automatiques. Voir migration 031.
   /**
    * Inscrit une demande à envoyer plus tard. `false` si ce numéro en attend déjà
@@ -1014,6 +1054,8 @@ const postsVideo = new Map<string, Record<string, unknown> & { id: string }>();
 /** Mots-cles suivis, cle = `${profileId}:${motCle}`. */
 const motsClesSuivis = new Map<string, { profileId: string; motCle: string; dernierReleve: Date | null }>();
 const releves: { profileId: string; motCle: string; points: unknown; le: Date }[] = [];
+const questionsIaPosees: (QuestionIaRecord & { profileId: string })[] = [];
+const visibiliteIaDue = new Map<string, Date>();
 const rappelsEssai = new Set<string>();
 const agencies = new Map<string, AgencyBrandingRecord & { userId: string }>();
 const preparations = new Map<
@@ -1934,6 +1976,49 @@ export const memoryRepo: Repo = {
       .reverse();
   },
 
+  async prendreFichesVisibiliteIa({ planIds, maintenant, relance, limite }) {
+    await seed();
+    const due = (id: string) => visibiliteIaDue.get(id)?.getTime() ?? 0;
+    const prises = [...profiles.values()]
+      .filter((p) => {
+        const c = companies.get(p.companyId);
+        return (
+          c !== undefined &&
+          planIds.includes(c.planId ?? "") &&
+          accesAutorise(c, maintenant).travailler &&
+          Boolean(p.city?.trim()) &&
+          due(p.id) <= maintenant.getTime()
+        );
+      })
+      .sort((a, b) => due(a.id) - due(b.id))
+      .slice(0, limite);
+    return prises.map((p) => {
+      visibiliteIaDue.set(p.id, relance);
+      const c = companies.get(p.companyId)!;
+      return {
+        googleProfileId: p.id,
+        nom: p.businessName,
+        ville: p.city as string,
+        tradeType: c.tradeType,
+        pays: c.country,
+      };
+    });
+  },
+
+  async enregistrerVisibiliteIa({ googleProfileId, reponses, le, prochaine }) {
+    await seed();
+    for (const r of reponses) questionsIaPosees.push({ profileId: googleProfileId, ...r, le });
+    visibiliteIaDue.set(googleProfileId, prochaine);
+  },
+
+  async listerVisibiliteIa(googleProfileId, depuis) {
+    await seed();
+    return questionsIaPosees
+      .filter((r) => r.profileId === googleProfileId && r.le >= depuis)
+      .map(({ question, citee, le }) => ({ question, citee, le }))
+      .sort((a, b) => b.le.getTime() - a.le.getTime());
+  },
+
   async programmerDemandeAvis(input) {
     await seed();
     const enAttente = demandesProgrammees.some(
@@ -2407,6 +2492,8 @@ export function __resetRepo() {
   usageSms.clear();
   motsClesSuivis.clear();
   releves.length = 0;
+  questionsIaPosees.length = 0;
+  visibiliteIaDue.clear();
   rappelsEssai.clear();
   seeded = false;
 }
