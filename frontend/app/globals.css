@@ -3336,6 +3336,36 @@ a.btn { text-decoration: none; }
 .ia-questions td:last-child, .ia-questions th:last-child { text-align: right; padding-left: 1rem; white-space: nowrap; }
 .ia-oui { color: var(--status-good); font-weight: 700; }
 .ia-non { color: var(--ink-soft); }
+
+/* --- Diagnostic de la fiche ------------------------------------------------ */
+.dg-entete { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }
+.dg-nom { font-family: var(--font-barlow-condensed), sans-serif; font-weight: 700; font-size: var(--t-lg); line-height: 1.15; }
+.dg-date { font-size: var(--t-sm); color: var(--ink-soft); margin-top: 0.15rem; }
+.dg-bilan { font-size: var(--t-sm); font-weight: 600; padding: 0.3rem 0.8rem; border-radius: var(--r-full); white-space: nowrap; }
+.dg-bilan.warn { background: var(--status-warn-bg); color: var(--status-warn); }
+.dg-bilan.good { background: var(--status-good-bg); color: var(--status-good); }
+.dg-titre { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0 0 0.5rem; font-size: var(--t-md); line-height: 1.3; font-weight: 700; color: var(--ink); }
+.dg-numero { flex-shrink: 0; width: 1.6rem; height: 1.6rem; display: grid; place-items: center; border-radius: 50%; background: var(--status-warn-bg); color: var(--status-warn); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+.dg-texte { margin: 0; font-size: var(--t-sm); line-height: 1.5; color: var(--ink-soft); }
+.dg-texte.fort { color: var(--ink); font-weight: 600; }
+.dg-rubrique { margin: 1rem 0 0.25rem; font-size: var(--t-sm); font-weight: 700; color: var(--accent); }
+.dg-etapes { margin: 0; padding-left: 1.3rem; font-size: var(--t-sm); line-height: 1.5; color: var(--ink); }
+.dg-etapes li + li { margin-top: 0.3rem; }
+.dg-barres { list-style: none; margin: 0.9rem 0 0; padding: 0; display: grid; gap: 0.45rem; }
+.dg-barres li { display: grid; grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) 2.6rem; gap: 0.6rem; align-items: center; font-size: var(--t-sm); color: var(--ink-soft); }
+.dg-barre-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-barre { height: 10px; border-radius: var(--r-full); background: var(--card); overflow: hidden; }
+.dg-barre i { display: block; height: 100%; border-radius: inherit; background: var(--line-strong); }
+.dg-barre-n { text-align: right; font-variant-numeric: tabular-nums; }
+.dg-barres .vous { color: var(--ink); font-weight: 700; }
+.dg-barres .vous .dg-barre i { background: var(--accent); }
+.dg-bien { list-style: none; margin: 0; display: grid; gap: 0.55rem; font-size: var(--t-sm); line-height: 1.45; }
+.dg-bien li { display: flex; gap: 0.6rem; }
+.dg-bien li::before { content: "✓"; color: var(--status-good); font-weight: 700; }
+.dg-source { margin: 0; font-size: var(--t-xs); line-height: 1.5; color: var(--ink-faint); }
+.dg-barres + .dg-source { margin-top: 0.5rem; }
+.dg-google { white-space: nowrap; }
+.dg-defaut .btn { width: 100%; margin-top: 1.1rem; text-align: center; text-decoration: none; box-sizing: border-box; }
 .motcle-form { margin-top: 0.8rem; }
 .motcle-ligne { display: flex; gap: 0.6rem; }
 .motcle-ligne .field-control { flex: 1; min-width: 0; }

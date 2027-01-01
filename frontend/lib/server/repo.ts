@@ -742,9 +742,6 @@ export interface Repo {
   /** Ajoute un mot-clé au suivi. Sans effet s'il y figure déjà. */
   creerMotCleSuivi(googleProfileId: string, motCle: string): Promise<void>;
 
-  /** Combien de mots-clés cette fiche suit déjà — pour le plafond du palier. */
-  compterMotsClesSuivis(googleProfileId: string): Promise<number>;
-
   /**
    * Enregistre un relevé et horodate le mot-clé, dans la même opération.
    *
@@ -1937,11 +1934,6 @@ export const memoryRepo: Repo = {
     const cle = `${googleProfileId}:${motCle}`;
     if (motsClesSuivis.has(cle)) return;
     motsClesSuivis.set(cle, { profileId: googleProfileId, motCle, dernierReleve: null });
-  },
-
-  async compterMotsClesSuivis(googleProfileId) {
-    await seed();
-    return [...motsClesSuivis.values()].filter((k) => k.profileId === googleProfileId).length;
   },
 
   async enregistrerReleve(input) {

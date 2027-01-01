@@ -3,10 +3,15 @@
 import GeoPin from "./GeoPin";
 import { Popover } from "@base-ui/react/popover";
 import type { GeoGrid, GeoPoint } from "@/lib/data";
-import { getGridStatus, resolveCompetitorName } from "@/lib/data";
+import { getGridStatus } from "@/lib/data";
 
 interface GeoGridCardProps {
   geoGrid: GeoGrid;
+  /**
+   * place_id → nom, demandés à Google à l'affichage et jamais lus en base. Vide
+   * tant que le diagnostic n'est pas arrivé : la carte n'attend pas.
+   */
+  noms: Record<string, string>;
 }
 
 // Le libellé complète la position, il ne la répète pas : il dit ce que cette
@@ -31,7 +36,7 @@ function positionText(point: GeoPoint) {
  * rendrait l'information inaccessible sur l'usage principal de l'app — d'où le
  * Popover, qui répond au tap comme au clic et reste atteignable au clavier.
  */
-export default function GeoGridCard({ geoGrid }: GeoGridCardProps) {
+export default function GeoGridCard({ geoGrid, noms }: GeoGridCardProps) {
   return (
     <div className="card">
       <div className="grid-keyword">« {geoGrid.keyword} »</div>
@@ -45,8 +50,7 @@ export default function GeoGridCard({ geoGrid }: GeoGridCardProps) {
           <div className="geo-grid">
             {geoGrid.points.map((point) => {
               const status = getGridStatus(point.position);
-              // Nom résolu à l'affichage depuis le place_id — jamais lu en base.
-              const rivalName = resolveCompetitorName(point.top_competitor_place_id);
+              const rivalName = noms[point.top_competitor_place_id ?? ""];
               return (
                 <Popover.Root key={point.label}>
                   <Popover.Trigger

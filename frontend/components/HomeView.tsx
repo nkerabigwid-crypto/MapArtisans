@@ -1,7 +1,9 @@
+import DiagnosticCard from "./DiagnosticCard";
 import GeoGridCard from "./GeoGridCard";
 import MotsCles from "./MotsCles";
 import VisibiliteIaCard from "./VisibiliteIaCard";
 import { ordinalFr } from "@/lib/format";
+import type { EtatDiagnostic } from "@/lib/useDiagnostic";
 import type { EtatAssistant, EtatVisibiliteIa, SuiviMotCle } from "@/lib/data";
 
 interface HomeViewProps {
@@ -15,6 +17,8 @@ interface HomeViewProps {
   onChoisir: (motCle: string) => void;
   assistant: EtatAssistant;
   onOuvrirAssistant: () => void;
+  diagnostic: EtatDiagnostic;
+  onDemanderAvis: () => void;
 }
 
 function jour(iso: string): string {
@@ -35,7 +39,7 @@ function evolution(h: SuiviMotCle["historique"]): string {
 }
 
 /**
- * Accueil : la position MESURÉE, et rien d'autre.
+ * Accueil : ce qu'il faut corriger sur la fiche, puis la position MESURÉE.
  *
  * Les tuiles « Appels » et « Itinéraires » ont disparu : seul Google connaît ces
  * chiffres, et il ne les donne pas encore. Elles affichaient un exemple.
@@ -49,6 +53,8 @@ export default function HomeView({
   onChoisir,
   assistant,
   onOuvrirAssistant,
+  diagnostic,
+  onDemanderAvis,
 }: HomeViewProps) {
   const actuel = suivi.find((s) => s.motCle === choisi) ?? suivi[0] ?? null;
   const dernier = actuel?.historique[0] ?? null;
@@ -69,6 +75,8 @@ export default function HomeView({
           </button>
         </div>
       )}
+
+      <DiagnosticCard profileId={profileId} etat={diagnostic} onDemanderAvis={onDemanderAvis} />
 
       <div className="section-label">Votre position sur Google Maps</div>
 
@@ -108,6 +116,7 @@ export default function HomeView({
             scan_date: actuel.releve?.le ?? "",
             points: actuel.releve?.points ?? [],
           }}
+          noms={diagnostic.diagnostic?.noms ?? {}}
         />
       )}
 

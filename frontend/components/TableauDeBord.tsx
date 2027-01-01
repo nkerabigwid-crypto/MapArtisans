@@ -20,6 +20,7 @@ import SubscriptionBanner from "@/components/SubscriptionBanner";
 import BandeauGoogle from "@/components/BandeauGoogle";
 import SubscriptionBlocked from "@/components/SubscriptionBlocked";
 import { useRouter } from "next/navigation";
+import { useDiagnostic } from "@/lib/useDiagnostic";
 import { useQueryParam } from "@/lib/useQueryParam";
 import type { ViewId } from "@/components/types";
 import type { Review, Company } from "@/lib/data";
@@ -136,6 +137,12 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
   const essaiAAnnoncer =
     donnees.joursEssai !== null && donnees.joursEssai > 0 && donnees.joursEssai <= 3;
   const isPastDue = company.subscription_status === "past_due";
+  // Ici et non dans l'accueil : changer d'onglet ne doit pas redemander à Google
+  // ce qu'on vient de lui payer.
+  const diagnostic = useDiagnostic(
+    isBlocked ? null : donnees.profileId,
+    donnees.suivi.map((s) => `${s.motCle}@${s.releve?.le ?? ""}`).join("|"),
+  );
 
   const needsReviewCount = reviews.filter((r) => r.status === "needs_review").length;
   const rdvCount = rendezVous.filter((r) => r.status === "confirmed").length;
@@ -288,6 +295,8 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
                 onChoisir={setMotCle}
                 assistant={donnees.assistant}
                 onOuvrirAssistant={() => setView("assistant")}
+                diagnostic={diagnostic}
+                onDemanderAvis={() => setView("clients")}
               />
             </ViewGate>
           )}

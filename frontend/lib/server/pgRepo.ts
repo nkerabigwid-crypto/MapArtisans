@@ -1188,14 +1188,6 @@ export const pgRepo: Repo = {
     );
   },
 
-  async compterMotsClesSuivis(googleProfileId: string) {
-    const r = await q<{ n: string }>(
-      "SELECT count(*)::text AS n FROM tracked_keywords WHERE google_profile_id = $1",
-      [googleProfileId],
-    );
-    return Number(r[0].n);
-  },
-
   async enregistrerReleve(input) {
     /*
      * UNE transaction pour les deux ecritures. Un releve enregistre sans

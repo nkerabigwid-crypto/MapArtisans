@@ -10,6 +10,12 @@ export const runtime = "nodejs";
 /** Chaque mot-clé ajouté déclenche un relevé : en changer dix fois par jour coûte. */
 const AJOUTS_PAR_JOUR = 10;
 
+function nettoyer(brut: unknown): string {
+  return typeof brut === "string"
+    ? brut.trim().replace(/\s+/g, " ").toLowerCase().slice(0, 80)
+    : "";
+}
+
 async function preparer(request: NextRequest) {
   const session = await verifySession(request.cookies.get(sessionCookie.name)?.value);
   if (!session) {
@@ -18,11 +24,9 @@ async function preparer(request: NextRequest) {
   const corps = (await request.json().catch(() => null)) as {
     profileId?: unknown;
     motCle?: unknown;
+    remplace?: unknown;
   } | null;
-  const motCle =
-    typeof corps?.motCle === "string"
-      ? corps.motCle.trim().replace(/\s+/g, " ").toLowerCase().slice(0, 80)
-      : "";
+  const motCle = nettoyer(corps?.motCle);
   if (typeof corps?.profileId !== "string" || motCle.length < 3) {
     return { erreur: NextResponse.json({ error: "Mot-clé trop court." }, { status: 400 }) };
   }
@@ -31,7 +35,7 @@ async function preparer(request: NextRequest) {
   if (!fiche) {
     return { erreur: NextResponse.json({ error: "Fiche introuvable." }, { status: 404 }) };
   }
-  return { repo, fiche, motCle, userId: session.uid };
+  return { repo, fiche, motCle, remplace: nettoyer(corps.remplace), userId: session.uid };
 }
 
 export async function POST(request: NextRequest) {
@@ -42,7 +46,11 @@ export async function POST(request: NextRequest) {
   const arret = refusSiArrete(entreprise);
   if (arret) return arret;
   const plafond = motsClesMax(entreprise?.planId ?? "basique");
-  if ((await c.repo.compterMotsClesSuivis(c.fiche.id)) >= plafond) {
+  const suivis = (await c.repo.listerMotsClesSuivis(c.fiche.id)).map((m) => m.motCle);
+  // « À la place de » : un seul appel, pour ne jamais retirer l'ancien mot-clé
+  // sans avoir pu ajouter le nouveau. Ses relevés restent en base.
+  const remplace = suivis.includes(c.remplace) && c.remplace !== c.motCle ? c.remplace : null;
+  if (suivis.length - (remplace ? 1 : 0) >= plafond) {
     return NextResponse.json(
       {
         error:
@@ -60,6 +68,7 @@ export async function POST(request: NextRequest) {
     );
   }
   await c.repo.creerMotCleSuivi(c.fiche.id, c.motCle);
+  if (remplace) await c.repo.retirerMotCleSuivi(c.fiche.id, remplace);
   return NextResponse.json({ ok: true, motCle: c.motCle });
 }
 

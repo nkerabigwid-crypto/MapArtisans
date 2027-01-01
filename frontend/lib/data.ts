@@ -385,7 +385,7 @@ export interface GeoPoint {
    * CONFORMITÉ — on stocke l'identifiant, jamais le nom. Les conditions de la
    * Google Maps Platform n'exemptent des restrictions de mise en cache que le
    * place_id : noms, notes et avis doivent être demandés en direct à
-   * l'affichage, pas conservés en base. Voir resolveCompetitorName().
+   * l'affichage, pas conservés en base. Voir server/tracking/diagnostic.ts.
    */
   top_competitor_place_id: string | null;
 }
@@ -542,30 +542,6 @@ export const geoGrid: GeoGrid = {
     { label: "C3", area: "Vénissieux",   latitude: 45.7200, longitude: 4.8850, position: null, top_competitor_place_id: "ChIJ_demo_allo" },
   ],
 };
-
-/**
- * Résout un place_id en nom d'établissement.
- *
- * En production, ceci DOIT être un appel Places au moment de l'affichage
- * (Place Details, champ displayName), et non une lecture en base : les
- * conditions de la Google Maps Platform interdisent de conserver les noms
- * d'établissement, alors qu'elles autorisent le place_id sans limite de durée.
- *
- * Ici, un dictionnaire tient lieu de réponse d'API pour faire tourner le
- * prototype sans clé. La signature reste asynchrone-compatible pour que le
- * remplacement n'oblige pas à retoucher les appelants.
- */
-const DEMO_PLACE_NAMES: Record<string, string> = {
-  ChIJ_demo_rapide: "Plomberie Rapide SARL",
-  ChIJ_demo_sos: "SOS Plomberie Rhône",
-  ChIJ_demo_bron: "Bron Dépannage Sanitaire",
-  ChIJ_demo_allo: "Allo Plombier 69",
-};
-
-export function resolveCompetitorName(placeId: string | null): string | null {
-  if (!placeId) return null;
-  return DEMO_PLACE_NAMES[placeId] ?? null;
-}
 
 export const weekStats: WeekStats = {
   week_start: "2026-08-17",
