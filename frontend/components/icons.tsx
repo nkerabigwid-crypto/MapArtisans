@@ -73,3 +73,14 @@ export function AgendaIcon() {
     </svg>
   );
 }
+
+export function PhoneIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M5 3.5h3.5l1.8 4.6-2.3 1.7a12.5 12.5 0 0 0 6.2 6.2l1.7-2.3 4.6 1.8V19a1.8 1.8 0 0 1-2 1.8A16.6 16.6 0 0 1 3.2 5.5a1.8 1.8 0 0 1 1.8-2z"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

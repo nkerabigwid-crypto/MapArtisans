@@ -191,7 +191,7 @@ export default function DiagnosticCard({
               />
             </div>
           )}
-          <button type="button" className="btn secondary dg-suite" onClick={voirProgramme}>
+          <button type="button" className="btn dg-suite" onClick={voirProgramme}>
             Voir le programme, étape par étape
           </button>
         </>

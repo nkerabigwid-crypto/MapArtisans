@@ -354,6 +354,7 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
             <PostsView
               profileId={donnees.profileId}
               posts={donnees.posts}
+              nom={googleProfile?.business_name ?? company.company_name}
               incluses={company.plan_id === "professionnel"}
             />
           </ViewGate>

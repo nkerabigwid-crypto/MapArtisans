@@ -548,9 +548,9 @@ dl.stat-row { margin: 0; }
 /* posts */
 .post-item { padding: 0.9rem 0; border-bottom: 1px solid var(--line); }
 .post-item:last-child { border-bottom: none; }
-.post-item .content { font-size: 0.92rem; line-height: 1.4; margin-bottom: 0.4rem; }
+.post-item .content { font-size: var(--t-base); line-height: 1.5; color: var(--ink); margin-bottom: 0.4rem; }
 .post-item .post-meta { display: flex; justify-content: space-between; align-items: center; }
-.post-item .date { font-family: var(--font-mono), monospace; font-size: var(--t-2xs); color: var(--ink-faint); text-transform: uppercase; }
+.post-item .date { font-size: var(--t-sm); color: var(--ink-soft); }
 .link-btn {
   background: none; border: none; padding: 0; font: inherit;
   color: var(--accent); font-weight: 600; cursor: pointer; font-size: var(--t-xs);
@@ -3413,6 +3413,31 @@ a.btn { text-decoration: none; }
 .dg-signe.probleme { background: var(--status-bad-bg); color: var(--status-bad); }
 .dg-controle-nom { font-weight: 600; color: var(--ink); }
 .dg-controle-constat { color: var(--ink-soft); }
+
+/* --- Publications ---------------------------------------------------------- */
+.pb-icone { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: rgb(0 0 0 / 0.24); }
+.pb-icone svg { width: 1.6rem; height: 1.6rem; stroke: currentColor; fill: none; stroke-width: 2; }
+.pb-titre { margin: 0.9rem 0 0; font-family: var(--font-barlow-condensed), sans-serif; font-weight: 700; font-size: 2.1rem; line-height: 1.08; text-wrap: balance; }
+.pb-texte { margin: 0.6rem 0 0; font-size: var(--t-md); font-weight: 500; line-height: 1.45; text-wrap: pretty; }
+.dg-tete .pb-bouton { width: 100%; box-sizing: border-box; margin-top: 1.2rem; background: #fff; color: #4c1d95; font-size: var(--t-base); text-decoration: none; }
+.dg-tete .pb-bouton:focus-visible { outline-color: #fff; }
+.pb-prix { margin: 0.7rem 0 0; font-size: var(--t-base); font-weight: 500; text-align: center; text-wrap: balance; }
+.pb-bientot { display: flex; gap: 0.9rem; margin-top: 1.2rem; padding: 1rem; border-radius: var(--r-lg); background: rgb(0 0 0 / 0.24); }
+.pb-bientot .pb-icone { flex-shrink: 0; background: #fff; color: #4c1d95; }
+.pb-bientot h3 { margin: 0.5rem 0 0.3rem; font-family: var(--font-barlow-condensed), sans-serif; font-weight: 700; font-size: var(--t-lg); line-height: 1.12; text-wrap: balance; }
+.pb-bientot p { margin: 0; font-size: var(--t-base); font-weight: 500; line-height: 1.45; text-wrap: pretty; }
+.pb-bientot .pb-etiquette { width: fit-content; padding: 0.15rem 0.7rem; border-radius: var(--r-full); background: #fff; color: #4c1d95; font-size: var(--t-xs); font-weight: 600; line-height: 1.35; }
+.pb-exemple { margin: 0; }
+.pb-auteur { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.8rem; font-size: var(--t-base); color: var(--ink); }
+.pb-pastille { flex-shrink: 0; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; border-radius: 50%; background: #6d28d9; color: #fff; font-family: var(--font-barlow-condensed), sans-serif; font-size: var(--t-lg); font-weight: 700; }
+.pb-message { margin: 0.8rem 0 0; font-size: var(--t-md); font-weight: 500; line-height: 1.45; color: var(--ink); text-wrap: pretty; }
+.pb-reseaux { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0; padding: 0; }
+.pb-reseaux li { padding: 0.3rem 0.8rem; border-radius: var(--r-full); background: var(--accent-wash); color: var(--accent); font-size: var(--t-sm); font-weight: 600; }
+.pb-sous-titre { margin: 0 0 1rem; font-family: var(--font-barlow-condensed), sans-serif; font-weight: 700; font-size: var(--t-xl); line-height: 1.1; color: var(--ink); }
+.pb-etapes { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; }
+.pb-etapes li { display: flex; gap: 0.9rem; }
+.pb-etapes h4 { margin: 0.25rem 0 0.2rem; font-size: var(--t-md); font-weight: 700; line-height: 1.25; color: var(--ink); }
+.pb-etapes p { margin: 0; font-size: var(--t-base); font-weight: 500; line-height: 1.5; color: var(--ink); text-wrap: pretty; }
 
 .pg { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9rem; }
 .pg-tete { display: flex; align-items: flex-start; gap: 0.8rem; margin-bottom: 0.6rem; }

@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Post } from "@/lib/data";
+import { PLANS, type Post } from "@/lib/data";
 import { lienWhatsApp } from "@/lib/partage";
+import { PhoneIcon, PostsIcon } from "./icons";
 
 interface PostsViewProps {
   profileId: string | null;
   posts: Post[];
+  /** Nom affiché dans l'exemple. */
+  nom: string;
   /** Les publications sont incluses dans Professionnel. */
   incluses: boolean;
 }
@@ -18,6 +21,14 @@ const SUJETS = [
   { tag: "saison", libelle: "Un rappel de saison", aide: "Lequel ? (facultatif)" },
   { tag: "urgence", libelle: "Votre disponibilité en urgence", aide: "Quand êtes-vous joignable ?" },
   { tag: "zone", libelle: "Les communes où vous travaillez", aide: "Lesquelles ?" },
+];
+
+const PRIX = PLANS.find((p) => p.id === "professionnel")!.amount;
+
+const ETAPES = [
+  { titre: "Nous l'écrivons", texte: "Un conseil, un rappel de saison, une intervention récente." },
+  { titre: "Vous dites OK", texte: "Vous la relisez par e-mail ou WhatsApp. Sans votre accord, rien ne part." },
+  { titre: "Nous la mettons en ligne", texte: "Sur votre fiche Google, votre page Facebook et votre compte Instagram." },
 ];
 
 /** Sujets qui affirment un fait : sans lui, le texte serait inventé. */
@@ -34,7 +45,7 @@ function formatDate(iso: string) {
  * à notre application. L'écran le dit, et donne trois façons de récupérer le
  * texte — copier, WhatsApp, e-mail.
  */
-export default function PostsView({ profileId, posts, incluses }: PostsViewProps) {
+export default function PostsView({ profileId, posts, nom, incluses }: PostsViewProps) {
   const router = useRouter();
   const [sujet, setSujet] = useState("conseil");
   const [precisions, setPrecisions] = useState("");
@@ -103,15 +114,67 @@ export default function PostsView({ profileId, posts, incluses }: PostsViewProps
   if (!incluses) {
     return (
       <section className="view" aria-label="Publications">
-        <div className="section-label">Publications</div>
-        <div className="card">
-          <p className="da-lede">
-            Avec Professionnel, nous préparons une publication par semaine et nous la mettons en
-            ligne sur Google, Facebook et Instagram, après votre accord.
+        <div className="dg-tete">
+          <span className="pb-icone" aria-hidden="true">
+            <PostsIcon />
+          </span>
+          <h2 className="pb-titre">Une publication par semaine, sans l&apos;écrire</h2>
+          <p className="pb-texte">
+            Vos clients voient une entreprise active, sur Google, Facebook et Instagram.
           </p>
-          <a className="btn" href="/abonnement">
-            Voir les formules
+          <a className="btn pb-bouton" href="/abonnement">
+            Voir la formule Professionnel
           </a>
+          <p className="pb-prix">{PRIX} CHF par mois. Vous arrêtez quand vous voulez.</p>
+          {/* Sous le prix, et non au-dessus : 149 CHF ne l'achètent pas encore. */}
+          <div className="pb-bientot">
+            <span className="pb-icone" aria-hidden="true">
+              <PhoneIcon />
+            </span>
+            <div>
+              <p className="pb-etiquette">Bientôt</p>
+              <h3>Un assistant répond à votre téléphone</h3>
+              <p>
+                Vous êtes en plein travail ? Il répond, note le rendez-vous et vous alerte par SMS.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <figure className="card pb-exemple">
+          <figcaption className="dg-mot">Exemple</figcaption>
+          <div className="pb-auteur">
+            <span className="pb-pastille" aria-hidden="true">
+              {nom.charAt(0).toUpperCase()}
+            </span>
+            <b>{nom}</b>
+          </div>
+          <p className="pb-message">
+            Besoin d&apos;un rendez-vous cette semaine ? Un appel ou un message suffit, nous vous
+            répondons.
+          </p>
+          <ul className="pb-reseaux" aria-label="Mise en ligne sur">
+            <li>Google</li>
+            <li>Facebook</li>
+            <li>Instagram</li>
+          </ul>
+        </figure>
+
+        <div className="card">
+          <h3 className="pb-sous-titre">Comment ça se passe</h3>
+          <ol className="pb-etapes">
+            {ETAPES.map((e, i) => (
+              <li key={e.titre}>
+                <span className="pg-numero" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <div>
+                  <h4>{e.titre}</h4>
+                  <p>{e.texte}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
     );
