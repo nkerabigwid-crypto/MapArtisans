@@ -1,4 +1,6 @@
+import Bandeau from "@/components/Bandeau";
 import EntetePublic from "@/components/EntetePublic";
+import { ChatIcon, CheckIcon } from "@/components/icons";
 import PiedDePage from "@/components/PiedDePage";
 
 export const dynamic = "force-dynamic";
@@ -28,34 +30,31 @@ export default async function Page({
     <div className="lp">
       <EntetePublic />
       <main className="stop">
-        <h1 className="stop-titre">Ne plus recevoir de SMS</h1>
-
         {ok ? (
-          <div className="stop-ok" role="status">
-            <p className="stop-ok-titre">C&apos;est enregistré.</p>
-            <p className="stop-texte">
-              Ce numéro ne recevra plus aucune demande d&apos;avis, d&apos;aucun
-              artisan utilisant MapArtisans. Vous n&apos;avez rien d&apos;autre à
-              faire.
-            </p>
-          </div>
+          <Bandeau
+            page
+            icone={<CheckIcon />}
+            titre="C'est enregistré"
+            texte="Ce numéro ne recevra plus aucune demande d'avis, d'aucune entreprise qui utilise MapArtisans. Vous n'avez rien d'autre à faire."
+          />
         ) : (
           <>
-            <p className="stop-texte">
-              Indiquez le numéro qui a reçu le message. Il sera retiré
-              immédiatement, et pour tous les artisans — pas seulement celui qui
-              vous a écrit.
-            </p>
+            <Bandeau
+              page
+              icone={<ChatIcon />}
+              titre="Ne plus recevoir de SMS"
+              texte="Indiquez le numéro qui a reçu le message. Nous le retirons tout de suite, pour toutes les entreprises, pas seulement celle qui vous a écrit."
+            />
 
             {e && (
-              <div className="card error-state" role="alert">
+              <p className="ob-erreur" role="alert">
                 {e === "2"
                   ? "L'enregistrement a échoué. Réessayez dans un instant."
-                  : "Ce numéro ne semble pas valide. Indiquez-le au format international, par exemple +41 79 123 45 67."}
-              </div>
+                  : "Ce numéro ne semble pas valide. Écrivez-le ainsi\u00a0: +41 79 123 45 67."}
+              </p>
             )}
 
-            <form className="stop-form" method="post" action="/api/stop">
+            <form className="card da-form" method="post" action="/api/stop">
               <label className="field-label" htmlFor="phone">
                 Votre numéro de mobile
               </label>
@@ -69,15 +68,14 @@ export default async function Page({
                 placeholder="+41 79 123 45 67"
                 className="field-control"
               />
-              <button type="submit" className="btn stop-cta">
+              <button type="submit" className="btn">
                 Me désabonner
               </button>
             </form>
 
             <p className="stop-note">
-              Le désabonnement est définitif et vaut pour tous les artisans.
-              Aucun compte n&apos;est créé, et nous ne conservons que votre
-              numéro pour ne plus vous écrire.
+              C&apos;est définitif. Aucun compte n&apos;est créé&nbsp;: nous gardons seulement votre
+              numéro, pour ne plus vous écrire.
             </p>
           </>
         )}

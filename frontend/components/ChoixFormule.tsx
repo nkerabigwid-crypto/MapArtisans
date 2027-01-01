@@ -3,8 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Accordion } from "@base-ui/react/accordion";
+import Bandeau from "@/components/Bandeau";
 import EspaceClient from "@/components/EspaceClient";
+import { CardIcon } from "@/components/icons";
 import { ChoixPeriode, PrixFormule } from "@/components/PrixFormule";
+import { insecables } from "@/lib/format";
 import {
   PLANS,
   decouperFonctions,
@@ -133,11 +136,12 @@ export default function ChoixFormule({
   return (
     <div className="app ob-app tarifs-app">
       <main className="ob-main">
-        <h1 className="ob-title">Votre abonnement</h1>
-        <p className="ob-lede">
-          Trois formules, au mois ou à l&apos;année. Tarifs en francs suisses, quel que
-          soit votre pays.
-        </p>
+        <Bandeau
+          page
+          icone={<CardIcon />}
+          titre="Votre abonnement"
+          texte="Trois formules, au mois ou à l'année. Tarifs en francs suisses, quel que soit votre pays."
+        />
 
         {joursOfferts > 0 && (
           <p className="ob-lede">
@@ -148,8 +152,8 @@ export default function ChoixFormule({
 
         {souscrit && (
           <p className="ob-lede">
-            Vous changez de formule ? La nouvelle est payée aujourd&apos;hui, et ce qui reste de
-            l&apos;ancienne est déduit. Si ce reste dépasse le nouveau prix, il est déduit de vos
+            Vous changez de formule&nbsp;? La nouvelle est payée aujourd&apos;hui, et ce qui reste
+            de l&apos;ancienne est déduit. Si ce reste dépasse le nouveau prix, il est déduit de vos
             prochains paiements.
           </p>
         )}
@@ -165,16 +169,16 @@ export default function ChoixFormule({
             <p className="vide-attente-titre">Souscription par message</p>
             <p className="vide-attente-texte">
               Le règlement par carte s&apos;ouvre dans quelques jours. D&apos;ici
-              là, votre demande nous parvient par e-mail et nous vous rappelons —
-              votre période d&apos;essai continue normalement.
+              là, votre demande nous parvient par e-mail et nous vous rappelons.
+              Votre période d&apos;essai continue normalement.
             </p>
           </div>
         )}
 
         {erreur && (
-          <div className="card error-state" role="alert">
+          <p className="ob-erreur" role="alert">
             {erreur}
-          </div>
+          </p>
         )}
 
         <ChoixPeriode periode={periode} onChange={setPeriode} />
@@ -207,17 +211,19 @@ export default function ChoixFormule({
                     {joursOfferts === 1 ? "Encore 1 jour gratuit" : `${joursOfferts} jours gratuits`}
                   </p>
                 )}
-                {plan.highlight && <p className="plan-highlight">{plan.highlight}</p>}
+                {plan.highlight && (
+                  <p className="plan-highlight">{insecables(plan.highlight)}</p>
+                )}
 
                 <p className="plan-list-titre">{titre}</p>
                 <ul className="plan-list">
                   {restantes.map((item) => (
-                    <li key={item}>{item}</li>
+                    <li key={item}>{insecables(item)}</li>
                   ))}
                 </ul>
                 {aVenir.map((item) => (
                   <p key={item} className="plan-bientot">
-                    {item}
+                    {insecables(item)}
                   </p>
                 ))}
 
@@ -274,14 +280,14 @@ export default function ChoixFormule({
             <Accordion.Item key={q} className="faq-item">
               <Accordion.Header>
                 <Accordion.Trigger className="faq-trigger">
-                  <span>{q}</span>
+                  <span>{insecables(q)}</span>
                   <span className="faq-mark" aria-hidden="true">
                     ＋
                   </span>
                 </Accordion.Trigger>
               </Accordion.Header>
               <Accordion.Panel className="faq-panel">
-                <div className="faq-body">{a}</div>
+                <div className="faq-body">{insecables(a)}</div>
               </Accordion.Panel>
             </Accordion.Item>
           ))}

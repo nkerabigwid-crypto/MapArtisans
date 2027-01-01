@@ -74,13 +74,13 @@ export default function CgvPage() {
         faite — trois éléments que l&apos;éditeur ne contrôle pas.
       </p>
       <p>
-        Le service s&apos;engage sur le travail effectué : demandes d&apos;avis envoyées,
+        Le service s&apos;engage sur le travail effectué&nbsp;: demandes d&apos;avis envoyées,
         positions relevées, rapport envoyé. Pas sur le résultat obtenu.
       </p>
 
       <p>
         L&apos;assistant virtuel répond automatiquement, à partir de ce que l&apos;entreprise lui a
-        appris et de son site. Il peut se tromper : ses réponses n&apos;engagent pas l&apos;éditeur,
+        appris et de son site. Il peut se tromper&nbsp;: ses réponses n&apos;engagent pas l&apos;éditeur,
         et une demande de rendez-vous n&apos;est ferme qu&apos;une fois confirmée par
         l&apos;entreprise. Il se présente toujours comme un assistant virtuel.
       </p>
@@ -123,11 +123,11 @@ export default function CgvPage() {
       <p>
         Quatorze jours, pour la formule Basique seulement, sans carte bancaire. À l&apos;issue de
         l&apos;essai, aucun prélèvement n&apos;a lieu sans une souscription explicite. Souscrire
-        Basique pendant l&apos;essai demande une carte : le premier prélèvement a lieu à la fin des
+        Basique pendant l&apos;essai demande une carte&nbsp;: le premier prélèvement a lieu à la fin des
         jours gratuits.
       </p>
       <p>
-        Les formules Essentiel et Professionnel n&apos;ont pas d&apos;essai : le premier mois, ou
+        Les formules Essentiel et Professionnel n&apos;ont pas d&apos;essai&nbsp;: le premier mois, ou
         la première année, est payé à la souscription.
       </p>
 
@@ -160,12 +160,12 @@ export default function CgvPage() {
         n&apos;utilise aucun moyen d&apos;accès détourné.
       </p>
       <p>
-        Vous restez seul titulaire de votre fiche. En cas de résiliation, elle reste intacte :
+        Vous restez seul titulaire de votre fiche. En cas de résiliation, elle reste intacte&nbsp;:
         les avis et réponses publiés y demeurent.
       </p>
       <p>
         Toutes les formules comprennent, une seule fois et dès le premier mois payé, la création
-        de votre fiche Google, ou sa mise à jour si elle existe déjà : catégorie, adresse ou zone
+        de votre fiche Google, ou sa mise à jour si elle existe déjà&nbsp;: catégorie, adresse ou zone
         desservie, horaires, téléphone, site, services, description, et les photos que vous
         fournissez.
       </p>
@@ -182,7 +182,7 @@ export default function CgvPage() {
 
       <h2 className="legal-h2">7. Contenu généré</h2>
       <p>
-        Les réponses aux avis sont rédigées automatiquement et vous sont envoyées par e-mail.
+        Les réponses aux avis sont rédigées automatiquement et vous sont envoyées par e-mail.{" "}
         <strong>Aucune réponse ne part sans votre accord</strong>, que l&apos;avis soit bon ou
         mauvais.
       </p>
@@ -216,7 +216,7 @@ export default function CgvPage() {
       <p>
         {e ? (
           <>
-            Pour toute question : <a href={`mailto:${e.email}`}>{e.email}</a>
+            Pour toute question&nbsp;: <a href={`mailto:${e.email}`}>{e.email}</a>
           </>
         ) : (
           "Voir les coordonnées dans les mentions légales."

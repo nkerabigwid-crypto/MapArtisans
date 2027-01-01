@@ -1,6 +1,8 @@
 "use client";
 
 import { AlertDialog } from "@base-ui/react/alert-dialog";
+import Bandeau from "./Bandeau";
+import { CardIcon } from "./icons";
 import type { Company } from "@/lib/data";
 import { formatDay, formatPlanLabel } from "@/lib/data";
 
@@ -23,42 +25,32 @@ interface SubscriptionBlockedProps {
  */
 export default function SubscriptionBlocked({ company, onReactivate }: SubscriptionBlockedProps) {
   const stopped = [
-    "les demandes d'avis à vos clients",
-    "vos publications de la semaine",
-    "le suivi de votre position sur Maps",
+    "Les demandes d'avis à vos clients",
+    "Vos publications de la semaine",
+    "Le suivi de votre position sur Maps",
   ];
 
   return (
     <section className="view blocked" aria-label="Abonnement résilié">
-      <div className="card blocked-card">
-        <div className="blocked-eyebrow">Abonnement résilié</div>
-        <h2 className="blocked-title">
-          {company.canceled_at
+      <Bandeau
+        icone={<CardIcon />}
+        etiquette="Abonnement résilié"
+        titre={
+          company.canceled_at
             ? `En pause depuis le ${formatDay(company.canceled_at)}`
-            : "Votre abonnement a pris fin"}
-        </h2>
-
-        <p className="blocked-lede">Ce qui s&apos;est arrêté :</p>
-        <ul className="blocked-list">
-          {stopped.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-
-        <p className="blocked-reassure">
-          Votre fiche Google reste la vôtre — rien n&apos;a été supprimé, et les avis déjà
-          publiés sont intacts.
-        </p>
-
+            : "Votre abonnement a pris fin"
+        }
+        texte="Votre fiche Google et vos avis restent à vous. Rien n'a été supprimé."
+      >
         <AlertDialog.Root>
-          <AlertDialog.Trigger className="btn blocked-cta">
+          <AlertDialog.Trigger className="btn pb-bouton">
             Réactiver l&apos;abonnement
           </AlertDialog.Trigger>
           <AlertDialog.Portal>
             <AlertDialog.Backdrop className="sheet-backdrop" />
             <AlertDialog.Popup className="confirm-popup">
               <AlertDialog.Title className="confirm-title">
-                Réactiver pour {formatPlanLabel(company)} ?
+                Réactiver pour {formatPlanLabel(company)}&nbsp;?
               </AlertDialog.Title>
               <AlertDialog.Description className="confirm-body">
                 Le prélèvement reprend aujourd&apos;hui. Les demandes d&apos;avis et les relevés
@@ -73,6 +65,14 @@ export default function SubscriptionBlocked({ company, onReactivate }: Subscript
             </AlertDialog.Popup>
           </AlertDialog.Portal>
         </AlertDialog.Root>
+      </Bandeau>
+      <div className="card">
+        <h3 className="pb-sous-titre">Ce qui s&apos;est arrêté</h3>
+        <ul className="blocked-list">
+          {stopped.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
       </div>
     </section>
   );

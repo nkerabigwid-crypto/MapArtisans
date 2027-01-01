@@ -1,5 +1,7 @@
 import Link from "next/link";
+import Bandeau from "@/components/Bandeau";
 import EspaceClient from "@/components/EspaceClient";
+import { CardIcon } from "@/components/icons";
 
 /**
  * Bandeau d'essai gratuit.
@@ -33,7 +35,7 @@ export default function BandeauEssai({
           l&apos;essai.
         </span>
       </div>
-      <button type="button" className="essai-cta" onClick={onVoirFormules}>
+      <button type="button" className="btn" onClick={onVoirFormules}>
         Choisir une formule
       </button>
     </div>
@@ -48,30 +50,25 @@ export default function BandeauEssai({
  * écrans inertes n'a pas de sens.
  */
 export function AccesFerme({ message, impaye }: { message: string; impaye: boolean }) {
-  if (impaye) {
-    return (
-      <div className="essai-ferme">
-        <h1 className="essai-ferme-titre">Nos services sont arrêtés</h1>
-        <p className="essai-ferme-texte">{message}</p>
-        <EspaceClient payer className="essai-ferme-cta">
-          Payer maintenant
-        </EspaceClient>
-        <p className="essai-ferme-note">
-          <Link href="/abonnement">Changer de formule ou résilier</Link>
-        </p>
-      </div>
-    );
-  }
   return (
-    <div className="essai-ferme">
-      <h1 className="essai-ferme-titre">Reprenons où vous en étiez</h1>
-      <p className="essai-ferme-texte">{message}</p>
-      <Link href="/abonnement" className="essai-ferme-cta">
-        Voir les formules
-      </Link>
-      <p className="essai-ferme-note">
-        Résiliable en un clic. Rien n&apos;est supprimé.
-      </p>
-    </div>
+    <section className="view">
+      {impaye ? (
+        <Bandeau page icone={<CardIcon />} titre="Nos services sont arrêtés" texte={message}>
+          <EspaceClient payer className="btn pb-bouton">
+            Payer maintenant
+          </EspaceClient>
+          <p className="pb-prix">
+            <Link href="/abonnement">Changer de formule ou résilier</Link>
+          </p>
+        </Bandeau>
+      ) : (
+        <Bandeau page icone={<CardIcon />} titre="Reprenons où vous en étiez" texte={message}>
+          <Link href="/abonnement" className="btn pb-bouton">
+            Voir les formules
+          </Link>
+          <p className="pb-prix">Résiliable en un clic. Rien n&apos;est supprimé.</p>
+        </Bandeau>
+      )}
+    </section>
   );
 }

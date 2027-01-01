@@ -2,7 +2,9 @@
 
 import { Field } from "@base-ui/react/field";
 import { Form } from "@base-ui/react/form";
+import Bandeau from "@/components/Bandeau";
 import ChampMotDePasse from "@/components/ChampMotDePasse";
+import { PhoneIcon } from "@/components/icons";
 
 export interface ContactDraft {
   email: string;
@@ -28,19 +30,20 @@ export default function StepContact({ draft, onChange, onNext, onBack, erreur, e
     draft.email.trim() !== "" && draft.phone_number.trim() !== "" && draft.password.length >= 12;
 
   return (
+    <>
+    <Bandeau
+      page
+      icone={<PhoneIcon />}
+      titre="Vous joindre"
+      texte="Votre e-mail sert à vous connecter. Votre mobile reçoit votre position, une fois par semaine."
+    />
     <Form
-      className="ob-form"
+      className="card ob-form"
       onSubmit={(event) => {
         event.preventDefault();
         onNext();
       }}
     >
-      <h1 className="ob-title">Vous joindre</h1>
-      <p className="ob-lede">
-        Votre e-mail sert à vous connecter. Le numéro reçoit le rapport hebdomadaire — c&apos;est
-        la seule chose qu&apos;on vous envoie par SMS.
-      </p>
-
       <Field.Root name="email" className="field">
         <Field.Label className="field-label">Adresse e-mail</Field.Label>
         <Field.Control
@@ -71,8 +74,9 @@ export default function StepContact({ draft, onChange, onNext, onBack, erreur, e
         />
         {/* Une phrase plutot qu'un mot compliqué : la longueur protège mieux
             que les symboles, et se retape sur un clavier de téléphone. */}
-        <Field.Description className="field-hint">
-          Une phrase facile à retenir fait un excellent mot de passe : « ma camionnette bleue 2019 ».
+        <Field.Description className="field-desc">
+          Une phrase facile à retenir fait un excellent mot de passe&nbsp;: «&nbsp;ma camionnette
+          bleue 2019&nbsp;».
         </Field.Description>
         <Field.Error match="valueMissing" className="field-error">
           Choisissez un mot de passe.
@@ -90,30 +94,31 @@ export default function StepContact({ draft, onChange, onNext, onBack, erreur, e
           autoComplete="tel"
           value={draft.phone_number}
           onChange={(e) => onChange({ phone_number: e.target.value })}
-          placeholder="06 12 34 56 78"
+          placeholder="+41 79 123 45 67"
           className="field-control"
         />
         <Field.Description className="field-desc">
-          Un SMS par semaine : votre position sur Google Maps.
+          Un SMS par semaine&nbsp;: votre position sur Google Maps.
         </Field.Description>
         <Field.Error match="valueMissing" className="field-error">
           Indiquez un numéro de mobile.
         </Field.Error>
       </Field.Root>
 
+      {erreur && (
+        <p className="ob-erreur" role="alert">
+          {erreur}
+        </p>
+      )}
       <div className="ob-actions">
         <button type="button" className="btn secondary" onClick={onBack}>
           Retour
         </button>
-        {erreur && (
-          <p className="ob-erreur" role="alert">
-            {erreur}
-          </p>
-        )}
         <button type="submit" className="btn" disabled={!complete || envoi}>
           {envoi ? "Création du compte…" : "Continuer"}
         </button>
       </div>
     </Form>
+    </>
   );
 }

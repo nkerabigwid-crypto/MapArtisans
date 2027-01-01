@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import Bandeau from "@/components/Bandeau";
+import PageClient from "@/components/PageClient";
 import QuestionsFiche from "@/components/QuestionsFiche";
+import { PinIcon } from "@/components/icons";
 import { lireJetonFiche } from "@/lib/server/avis/jeton";
 import { etapePreparation } from "@/lib/server/fiche/preparation";
 import { getRepo } from "@/lib/server/repo";
@@ -21,22 +24,25 @@ export default async function PageFiche({ params }: { params: Promise<{ jeton: s
 
   if (!p || p.preteLe) {
     return (
-      <main className="legal">
-        <h1 className="legal-h1">
-          {p ? "Votre fiche Google est en ligne" : "Ce lien n'est plus valable"}
-        </h1>
-        <p>
-          {p ? "Une information a changé ? " : ""}Répondez à l&apos;e-mail reçu : une personne vous
-          lira.
-        </p>
-      </main>
+      <PageClient>
+        <Bandeau
+          page
+          icone={<PinIcon />}
+          titre={p ? "Votre fiche Google est en ligne" : "Ce lien n'est plus valable"}
+          texte={`${p ? "Une information a changé\u00a0? " : ""}Répondez à l'e-mail reçu\u00a0: une personne vous lira.`}
+        />
+      </PageClient>
     );
   }
   const entreprise = await repo.findCompanyForUser(p.userId);
   return (
-    <main className="legal">
-      <h1 className="legal-h1">La fiche Google de {p.companyName}</h1>
-      <p>Ces informations seront visibles sur Google. Vous restez propriétaire de la fiche.</p>
+    <PageClient>
+      <Bandeau
+        page
+        icone={<PinIcon />}
+        titre={`La fiche Google de ${p.companyName}`}
+        texte="Ces informations seront visibles sur Google. Vous restez propriétaire de la fiche."
+      />
       <QuestionsFiche
         jeton={jeton}
         depart={
@@ -49,6 +55,6 @@ export default async function PageFiche({ params }: { params: Promise<{ jeton: s
         // Montrée au seul détenteur du lien signé, jamais sur le site public.
         emailGestion={process.env.GOOGLE_GESTION_EMAIL?.trim() || null}
       />
-    </main>
+    </PageClient>
   );
 }

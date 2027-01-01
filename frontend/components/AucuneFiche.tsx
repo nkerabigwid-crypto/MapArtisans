@@ -1,8 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Bandeau, { Etapes } from "./Bandeau";
 import EtatPreparation, { type Preparation } from "./EtatPreparation";
+import { SearchIcon } from "./icons";
 import RechercheFiche from "./RechercheFiche";
+
+const ETAPES = [
+  { titre: "Votre position", texte: "Le premier relevé arrive en quelques minutes." },
+  {
+    titre: "Vos avis",
+    texte: "Vos clients servis reçoivent la demande par SMS, automatiquement.",
+  },
+  { titre: "Votre QR code", texte: "Il est prêt à imprimer, pour le comptoir ou la facture." },
+];
 
 /**
  * Écran d'accueil d'un compte sans fiche rattachée.
@@ -23,31 +34,30 @@ export default function AucuneFiche({
 }) {
   const router = useRouter();
   return (
-    <div className="vide">
-      <h1 className="vide-titre">Bienvenue, {companyName}</h1>
+    <section className="view" aria-label="Accueil">
+      <Bandeau
+        icone={<SearchIcon />}
+        titre={`Bienvenue, ${companyName}`}
+        texte={`${
+          preparation && preparation.etape !== "prete"
+            ? "Vous avez déjà une fiche Google\u00a0? Retrouvez-la ici."
+            : "Une seule étape\u00a0: retrouver votre fiche Google."
+        } Aucun mot de passe Google n'est demandé.`}
+      />
       {/* Il a payé et n'a pas de fiche : c'est la première chose à lui montrer. */}
       {preparation && (
-        <div className="card fiche-etat">
+        <div className="card">
           <EtatPreparation preparation={preparation} />
         </div>
       )}
-      <p className="vide-texte">
-        {preparation && preparation.etape !== "prete"
-          ? "Vous avez déjà une fiche Google ? Retrouvez-la ici."
-          : "Une seule étape : retrouver votre fiche Google."}{" "}
-        Aucun mot de passe Google n&apos;est demandé.
-      </p>
       <RechercheFiche nomInitial={companyName} onRattachee={() => router.refresh()} />
-      <ol className="vide-liste vide-suite">
-        <li>Votre première position arrive en quelques minutes.</li>
-        <li>Vos clients servis reçoivent la demande d&apos;avis par SMS, automatiquement.</li>
-        <li>Votre QR code d&apos;avis est prêt à imprimer.</li>
-      </ol>
-      <p className="vide-note">
+      <Etapes etapes={ETAPES} titre="Ce qui se passe ensuite" />
+      <p className="vue-vide">
         {enEssai && "Vos 14 jours d'essai commencent quand votre fiche est retrouvée. "}
-        Pas encore de fiche Google ? Nous la créons dès le premier mois payé : un e-mail vous guide. Une question :{" "}
-        <a href="mailto:contact@mapartisans.com">contact@mapartisans.com</a>.
+        Pas encore de fiche Google&nbsp;? Nous la créons dès le premier mois payé&nbsp;: un e-mail
+        vous guide. Une question&nbsp;?{" "}
+        <a href="mailto:contact@mapartisans.com">contact@mapartisans.com</a>
       </p>
-    </div>
+    </section>
   );
 }

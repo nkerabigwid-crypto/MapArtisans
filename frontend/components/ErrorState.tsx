@@ -17,8 +17,8 @@ export default function ErrorState({ what, onRetry }: ErrorStateProps) {
     <div className="card error-state" role="alert">
       <div className="err-title">Impossible d&apos;afficher {what}</div>
       <p className="err-body">
-        La connexion au serveur a échoué. Votre fiche Google n&apos;est pas affectée —
-        seul l&apos;affichage n&apos;a pas pu se charger.
+        La connexion au serveur a échoué. Votre fiche Google n&apos;est pas touchée&nbsp;: seul
+        l&apos;affichage n&apos;a pas pu se charger.
       </p>
       <button className="btn" onClick={onRetry}>
         Réessayer

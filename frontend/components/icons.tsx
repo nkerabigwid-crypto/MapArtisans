@@ -84,3 +84,81 @@ export function PhoneIcon() {
     </svg>
   );
 }
+
+function Trait({ children }: { children: React.ReactNode }) {
+  return (
+    <svg viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+export function PinIcon() {
+  return (
+    <Trait>
+      <path d="M12 21s7-7.2 7-12a7 7 0 0 0-14 0c0 4.8 7 12 7 12z" />
+      <circle cx="12" cy="9" r="2.5" />
+    </Trait>
+  );
+}
+
+export function SearchIcon() {
+  return (
+    <Trait>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L21 21" />
+    </Trait>
+  );
+}
+
+export function LockIcon() {
+  return (
+    <Trait>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </Trait>
+  );
+}
+
+export function ChatIcon() {
+  return (
+    <Trait>
+      <path d="M4 5h16v11H10l-5 4v-4H4z" />
+      <path d="M8 9h8M8 12h5" />
+    </Trait>
+  );
+}
+
+export function DocIcon() {
+  return (
+    <Trait>
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M14 3v4h4M9 12h6M9 16h6" />
+    </Trait>
+  );
+}
+
+export function CardIcon() {
+  return (
+    <Trait>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 10h18M7 15h4" />
+    </Trait>
+  );
+}
+
+export function ChartIcon() {
+  return (
+    <Trait>
+      <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />
+    </Trait>
+  );
+}
+
+export function CheckIcon() {
+  return (
+    <Trait>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </Trait>
+  );
+}

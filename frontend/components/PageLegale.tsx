@@ -1,4 +1,6 @@
+import Bandeau from "@/components/Bandeau";
 import EntetePublic from "@/components/EntetePublic";
+import { DocIcon } from "@/components/icons";
 import PiedDePage from "@/components/PiedDePage";
 import { champsManquants, DERNIERE_REVISION } from "@/lib/legal";
 
@@ -28,12 +30,11 @@ export default function PageLegale({
       <EntetePublic />
 
       <main className="legal">
-        <h1 className="legal-h1">{titre}</h1>
-        {enTete && <p className="legal-lede">{enTete}</p>}
+        <Bandeau page icone={<DocIcon />} titre={titre} texte={enTete} />
 
         {manquants.length > 0 && (
           <div className="legal-alerte" role="alert">
-            <strong>Page incomplète.</strong> Il manque : {manquants.join(", ")}. Ces
+            <strong>Page incomplète.</strong> Il manque&nbsp;: {manquants.join(", ")}. Ces
             informations sont exigées par la loi et doivent être renseignées dans les variables
             d&apos;environnement avant toute mise en vente.
           </div>
@@ -41,7 +42,7 @@ export default function PageLegale({
 
         {children}
 
-        <p className="legal-revision">Dernière révision : {DERNIERE_REVISION}.</p>
+        <p className="legal-revision">Dernière révision&nbsp;: {DERNIERE_REVISION}.</p>
       </main>
 
       <PiedDePage />

@@ -42,7 +42,7 @@ export default function AccordAvis({
 
   const modifiable = etape === "a_valider" || etape === "sans_reponse";
   return (
-    <div className="accord">
+    <div className="card accord">
       <label className="field-label" htmlFor="accord-texte">
         {modifiable ? "Notre réponse, à changer si vous voulez" : "La réponse"}
       </label>

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Bandeau from "./Bandeau";
+import { LockIcon } from "./icons";
 
 /**
  * Bouton qui consomme le lien de connexion.
@@ -44,25 +46,23 @@ export default function ConfirmerLien({ token }: { token: string }) {
   }
 
   return (
-    <main className="vide">
-      <h1 className="vide-titre">Connexion à MapArtisans</h1>
-      {erreur ? (
-        <>
-          <p className="vide-texte">{erreur}</p>
-          <Link href="/connexion" className="lp-btn">
+    <main className="stop">
+      <Bandeau
+        page
+        icone={<LockIcon />}
+        titre="Connexion à MapArtisans"
+        texte={erreur ?? "Un dernier geste, et vous y êtes. Ce lien ne sert qu'une fois."}
+      >
+        {erreur ? (
+          <Link href="/connexion" className="btn pb-bouton">
             Aller à la page de connexion
           </Link>
-        </>
-      ) : (
-        <>
-          <p className="vide-texte">
-            Un dernier geste, et vous y êtes. Ce lien ne servira qu&apos;une fois.
-          </p>
-          <button className="lp-btn" onClick={connecter} disabled={enCours}>
+        ) : (
+          <button className="btn pb-bouton" onClick={connecter} disabled={enCours}>
             {enCours ? "Connexion…" : "Me connecter"}
           </button>
-        </>
-      )}
+        )}
+      </Bandeau>
     </main>
   );
 }

@@ -44,7 +44,7 @@ export default function MentionsLegalesPage() {
           ))}
           {e.ide && (
             <>
-              IDE : {e.ide}
+              IDE&nbsp;: {e.ide}
               <br />
             </>
           )}
@@ -52,7 +52,7 @@ export default function MentionsLegalesPage() {
           {e.responsable && (
             <>
               <br />
-              Responsable de la publication : {e.responsable}
+              Responsable de la publication&nbsp;: {e.responsable}
             </>
           )}
         </address>
@@ -65,7 +65,7 @@ export default function MentionsLegalesPage() {
 
       {!e?.ide && (
         <p>
-          L&apos;éditeur n&apos;est pas assujetti à la TVA : son chiffre d&apos;affaires annuel
+          L&apos;éditeur n&apos;est pas assujetti à la TVA&nbsp;: son chiffre d&apos;affaires annuel
           est inférieur au seuil légal de 100 000 CHF. Aucune TVA ne figure donc sur les
           factures.
         </p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { insecables } from "@/lib/format";
 import { useState } from "react";
 import Link from "next/link";
 import { ChoixPeriode, PrixFormule } from "@/components/PrixFormule";
@@ -27,12 +28,12 @@ export default function Tarifs() {
                 <p className="plan-list-titre">{titre}</p>
                 <ul className="lp-plan-list">
                   {restantes.map((f) => (
-                    <li key={f}>{f}</li>
+                    <li key={f}>{insecables(f)}</li>
                   ))}
                 </ul>
                 {aVenir.map((f) => (
                   <p key={f} className="plan-bientot">
-                    {f}
+                    {insecables(f)}
                   </p>
                 ))}
                 <Link

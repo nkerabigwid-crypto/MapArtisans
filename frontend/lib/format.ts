@@ -22,3 +22,16 @@ export function ordinalFr(position: number | null): string {
   if (position === null) return "—";
   return position === 1 ? "1re" : `${position}e`;
 }
+
+/**
+ * Espaces insécables du français : avant « ? ! : ; » et à l'intérieur des guillemets.
+ * « e-mail » ne se coupe pas non plus après son trait d'union.
+ *
+ * Avec une espace ordinaire, le « ? » passe seul à la ligne suivante sur un téléphone.
+ */
+export function insecables(texte: string): string {
+  return texte
+    .replace(/ ([?!:;»])/g, "\u00a0$1")
+    .replace(/« /g, "«\u00a0")
+    .replace(/e-mail/g, "e-\u2060mail");
+}

@@ -42,8 +42,8 @@ export default function QuestionsFiche({
   return (
     <>
       {envoye && (
-        <div className="da-succes fiche-suite" role="status">
-          <strong>Bien reçu, nous préparons votre fiche.</strong>
+        <div className="card fiche-suite" role="status">
+          <h2 className="pb-sous-titre">Bien reçu, nous préparons votre fiche</h2>
           {dejaFiche ? (
             <ol className="avis-etapes">
               <li>Cherchez le nom de votre entreprise sur Google, avec votre compte Google.</li>
@@ -71,14 +71,14 @@ export default function QuestionsFiche({
       )}
 
       <form
-        className="da-form fiche-form"
+        className="card da-form fiche-form"
         onSubmit={(e) => {
           e.preventDefault();
           void envoyer(e.currentTarget);
         }}
       >
         <fieldset className="fiche-choix">
-          <legend className="field-label">Avez-vous déjà une fiche Google ?</legend>
+          <legend className="field-label">Avez-vous déjà une fiche Google&nbsp;?</legend>
           {[
             { v: true, t: "Oui, à mettre à jour" },
             { v: false, t: "Non, à créer" },

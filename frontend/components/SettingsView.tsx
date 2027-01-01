@@ -1,8 +1,10 @@
 "use client";
 
+import Bandeau from "@/components/Bandeau";
 import Deconnexion from "@/components/Deconnexion";
 import EspaceClient from "@/components/EspaceClient";
 import EtatPreparation, { type Preparation } from "@/components/EtatPreparation";
+import { GearIcon } from "@/components/icons";
 import { useState } from "react";
 import Link from "next/link";
 import type { Company, GoogleProfile, CompetitorFlag, EtatAssistant } from "@/lib/data";
@@ -70,6 +72,11 @@ export default function SettingsView({
 
   return (
     <section className="view" aria-label="Réglages">
+      <Bandeau
+        icone={<GearIcon />}
+        titre="Vos réglages"
+        texte="Votre fiche Google, votre assistant et votre abonnement."
+      />
       <div className="section-label">Fiche Google</div>
       <div className="card">
         <div className="settings-row">
@@ -85,7 +92,7 @@ export default function SettingsView({
                   : googleProfile.google_connected
                     ? `Compte Google connecté.${luLe(googleProfile.google_lus_le)}`
                     : googleDisponible
-                      ? "Connectez votre compte Google : vos avis, vos appels et vos itinéraires arrivent ici."
+                      ? "Connectez votre compte Google\u00a0: vos avis, vos appels et vos itinéraires arrivent ici."
                       : "Position, QR code et demandes d'avis actifs. La connexion à votre compte Google arrive bientôt."}
             </div>
           </div>
@@ -233,7 +240,6 @@ export default function SettingsView({
                     <div className="flag-reason">{REASON_LABEL[flag.reason]}</div>
                     <button
                       className="btn secondary"
-                      style={{ marginTop: "0.5rem", fontSize: "0.8rem" }}
                       disabled
                       title="Nécessite le compte de veille MapArtisans côté backend"
                     >

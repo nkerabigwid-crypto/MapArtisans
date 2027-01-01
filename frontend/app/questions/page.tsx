@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import PiedDePage from "@/components/PiedDePage";
 import { FAQ_PUBLIQUE, toutesLesQuestions, texteBrut } from "@/lib/faqPublique";
+import Bandeau from "@/components/Bandeau";
 import EntetePublic from "@/components/EntetePublic";
+import { ChatIcon } from "@/components/icons";
+import { insecables } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Référencement local et Google Maps : vos questions — MapArtisans",
@@ -56,11 +59,12 @@ export default function QuestionsPage() {
       <EntetePublic />
 
       <section className="lp-section qa-tete">
-        <h1 className="lp-h2">Vos questions sur le référencement local et Google&nbsp;Maps</h1>
-        <p className="lp-lede">
-          Ce que les artisans nous demandent le plus souvent. Les réponses sont vérifiables —
-          y compris celles qui contredisent ce qu&apos;on vous a peut-être promis ailleurs.
-        </p>
+        <Bandeau
+          page
+          icone={<ChatIcon />}
+          titre="Vos questions sur le référencement local et Google&nbsp;Maps"
+          texte="Ce que les artisans nous demandent le plus souvent. Chaque réponse se vérifie, même quand elle contredit ce qu'on vous a promis ailleurs."
+        />
       </section>
 
       {FAQ_PUBLIQUE.map((section) => (
@@ -76,10 +80,10 @@ export default function QuestionsPage() {
               // dans le HTML dès le premier octet, donc lisible par un robot et
               // par quelqu'un dont le réseau a lâché en cours de chargement.
               <details key={q.question} className="qa-item">
-                <summary className="qa-q">{q.question}</summary>
+                <summary className="qa-q">{insecables(q.question)}</summary>
                 <div
                   className="qa-r"
-                  dangerouslySetInnerHTML={{ __html: q.reponse }}
+                  dangerouslySetInnerHTML={{ __html: insecables(q.reponse) }}
                 />
               </details>
             ))}
@@ -88,14 +92,16 @@ export default function QuestionsPage() {
       ))}
 
       <section className="lp-final">
-        <h2 className="lp-final-h">Une question qui n&apos;est pas ici ?</h2>
+        <div>
+        <h2 className="lp-final-h">Une question qui n&apos;est pas ici&nbsp;?</h2>
         <p className="lp-final-p">
           Essayez Basique quatorze jours, sans carte bancaire. Vous verrez votre position réelle avant de
           décider quoi que ce soit.
         </p>
-        <Link href="/onboarding" className="lp-btn lp-nav-cta">
+        <Link href="/onboarding" className="lp-btn btn-blanc">
           Activer mon essai gratuit
         </Link>
+        </div>
       </section>
 
       <PiedDePage />

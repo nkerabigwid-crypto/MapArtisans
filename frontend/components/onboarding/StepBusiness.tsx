@@ -3,6 +3,8 @@
 import { TRADES } from "@/lib/trades";
 import { Field } from "@base-ui/react/field";
 import { Form } from "@base-ui/react/form";
+import Bandeau from "@/components/Bandeau";
+import { PinIcon } from "@/components/icons";
 import FormSelect from "./FormSelect";
 
 export interface BusinessDraft {
@@ -33,19 +35,20 @@ export default function StepBusiness({ draft, onChange, onNext }: StepBusinessPr
   const complete = draft.company_name.trim() !== "" && draft.trade_type && draft.country;
 
   return (
+    <>
+    <Bandeau
+      page
+      icone={<PinIcon />}
+      titre="Votre entreprise"
+      texte="Pour retrouver votre fiche sur Google et adapter nos textes à votre métier."
+    />
     <Form
-      className="ob-form"
+      className="card ob-form"
       onSubmit={(event) => {
         event.preventDefault();
         onNext();
       }}
     >
-      <h1 className="ob-title">Votre entreprise</h1>
-      <p className="ob-lede">
-        Ces informations servent à retrouver votre fiche sur Google et à adapter le contenu
-        publié à votre métier.
-      </p>
-
       <Field.Root name="company_name" className="field">
         <Field.Label className="field-label">Nom de l&apos;entreprise</Field.Label>
         <Field.Control
@@ -87,5 +90,6 @@ export default function StepBusiness({ draft, onChange, onNext }: StepBusinessPr
         Continuer
       </button>
     </Form>
+    </>
   );
 }

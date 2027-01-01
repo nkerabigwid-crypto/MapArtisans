@@ -8,7 +8,9 @@ import OnboardingStepper from "@/components/onboarding/OnboardingStepper";
 import StepBusiness, { type BusinessDraft } from "@/components/onboarding/StepBusiness";
 import StepContact, { type ContactDraft } from "@/components/onboarding/StepContact";
 import StepFiche from "@/components/onboarding/StepFiche";
+import Bandeau from "@/components/Bandeau";
 import EntetePublic from "@/components/EntetePublic";
+import { CheckIcon } from "@/components/icons";
 
 const STEPS = ["Entreprise", "Contact", "Fiche"];
 
@@ -108,19 +110,16 @@ function OnboardingForm() {
     return (
       <div className="app ob-app">
         <main className="ob-main">
-          <div className="card ob-done">
-            <div className="ob-done-mark" aria-hidden="true">
-              ✓
-            </div>
-            <h1 className="ob-title">Fiche retrouvée</h1>
-            <p className="ob-lede">
-              Vos 14 jours d&apos;essai commencent. Votre première position apparaît dans quelques
-              minutes sur le tableau de bord.
-            </p>
-            <Link href="/tableau-de-bord" className="btn ob-next">
+          <Bandeau
+            page
+            icone={<CheckIcon />}
+            titre="Fiche retrouvée"
+            texte="Vos 14 jours d'essai commencent. Votre première position apparaît dans quelques minutes sur le tableau de bord."
+          >
+            <Link href="/tableau-de-bord" className="btn pb-bouton">
               Ouvrir le tableau de bord
             </Link>
-          </div>
+          </Bandeau>
         </main>
       </div>
     );

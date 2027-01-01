@@ -4,11 +4,16 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import Logo from "@/components/Logo";
 import { PLANS, getGridStatus, type PlanId } from "@/lib/data";
+import { insecables } from "@/lib/format";
 import { conseillerFormule, noteVisibilite } from "@/lib/conseilFormule";
 import { auditPublic, QuotaAuditDepasse } from "@/lib/server/tracking/audit";
 import { EtablissementIntrouvable } from "@/lib/server/tracking/resoudre";
 import { mesurerVisibiliteIa, nettoyerSaisie } from "@/lib/server/tracking/visibiliteIa";
+import Bandeau from "@/components/Bandeau";
+import EntetePublic from "@/components/EntetePublic";
 import FormulaireAudit from "@/components/FormulaireAudit";
+import PiedDePage from "@/components/PiedDePage";
+import { PinIcon } from "@/components/icons";
 import { metadonneesAudit } from "@/lib/metadonneesAudit";
 
 /** node:crypto et Redis : cette page fait un vrai relevé côté serveur. */
@@ -53,7 +58,7 @@ export async function generateMetadata({
  */
 
 const STATUS_TEXT: Record<string, string> = {
-  top1: "1re position — captation maximale",
+  top1: "1re position",
   top3: "Visible dans le top 3",
   warn: "Première page, mais hors du pack",
   bad: "Hors radar",
@@ -86,8 +91,8 @@ async function SectionIa(demande: {
     return (
       <p className="audit-lede">
         {r.raison === "nom-generique"
-          ? "Non mesuré : le nom de votre entreprise ne contient que votre métier et votre ville. Impossible de savoir si l'IA parle de vous ou du métier en général."
-          : "Non mesuré aujourd'hui. Relancez l'audit demain : le reste de cette page est à jour."}
+          ? "Non mesuré\u00a0: le nom de votre entreprise ne contient que votre métier et votre ville. Impossible de savoir si l'IA parle de vous ou du métier en général."
+          : "Non mesuré aujourd'hui. Relancez l'audit demain\u00a0: le reste de cette page est à jour."}
       </p>
     );
   }
@@ -101,20 +106,20 @@ async function SectionIa(demande: {
         <thead>
           <tr>
             <th>Question posée</th>
-            <th>Êtes-vous cité ?</th>
+            <th>Êtes-vous cité&nbsp;?</th>
           </tr>
         </thead>
         <tbody>
           {r.reponses.map((x) => (
             <tr key={x.question}>
-              <td>{x.question}</td>
+              <td>{insecables(x.question)}</td>
               <td className={`audit-pos ${x.cite ? "top3" : "bad"}`}>{x.cite ? "oui" : "non"}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="audit-legal">
-        L&apos;IA ne répond pas deux fois la même chose : ce test donne une tendance, pas un
+        L&apos;IA ne répond pas deux fois la même chose&nbsp;: ce test donne une tendance, pas un
         classement. Avec la formule Essentiel, nous reposons ces questions chaque semaine et vous
         voyez le total du mois.
       </p>
@@ -190,9 +195,7 @@ export default async function AuditPage({
     position: p.position,
     status: getGridStatus(p.position),
     // Le nom du concurrent n'est PAS résolu ici. La conformité l'interdit hors
-    // du produit — voir §Conformité dans geoGrid.ts. Un audit public nomme
-    // encore moins un tiers qu'un tableau de bord client.
-    rival: null as string | null,
+    // du produit — voir §Conformité dans geoGrid.ts.
   }));
 
   const visibles = points.filter((p) => p.status === "top1" || p.status === "top3").length;
@@ -211,50 +214,50 @@ export default async function AuditPage({
   });
 
   return (
-    <div className="audit">
-      <div className="audit-actions no-print">
-        <p>
-          Pour exporter en PDF : <b>Ctrl+P</b> (ou <b>⌘+P</b>), puis « Enregistrer au format
-          PDF ».
-        </p>
+    <div className="lp">
+    <EntetePublic />
+    <main className="audit">
+      <div className="audit-marque">
+        <Logo taille={1.1} />
       </div>
+      <Bandeau
+        page
+        icone={<PinIcon />}
+        etiquette="Audit de visibilité Google Maps"
+        titre={releve.etablissement.nom}
+        texte={
+          <>
+            <span className="audit-trade">{releve.motCle}</span>, {ville}. Relevé du {aujourdhui}.
+          </>
+        }
+      >
+        <p className="dg-score">
+          <b>{note}</b> sur 100
+        </p>
+        <span className="dg-jauge" aria-hidden="true">
+          <i style={{ width: `${note}%` }} />
+        </span>
+        <p className="pb-texte">
+          Votre note de visibilité&nbsp;: {visibles} secteurs sur {points.length} dans le top 3.
+        </p>
+      </Bandeau>
 
-      <header className="audit-head">
-        <div>
-          <div className="audit-eyebrow">Audit de visibilité Google Maps</div>
-          <h1 className="audit-title">{releve.etablissement.nom}</h1>
-          <div className="audit-sub">
-            <span className="audit-trade">{releve.motCle}</span> · {ville} ·
-            relevé du {aujourdhui}
-          </div>
-        </div>
-        <div className="audit-brand">
-          <Logo taille={1.1} />
-        </div>
-      </header>
-
-      <section className="audit-verdict">
-        <div className="audit-verdict-n">
-          {note} / 100
-        </div>
-        <div className="audit-verdict-t">
-          votre note de visibilité : {visibles} secteurs sur {points.length} dans le top 3
-        </div>
-        <p className="audit-verdict-d">
+      <section className="card">
+        <p className="audit-note">
           Google n&apos;affiche que trois fiches avant qu&apos;un utilisateur doive appuyer sur
-          « Plus de résultats ». Sur les {points.length} points relevés autour de votre adresse,
-          vous y êtes {visibles} fois.
+          «&nbsp;Plus de résultats&nbsp;». Sur les {points.length} points relevés autour de votre
+          adresse, vous y êtes {visibles} fois.
         </p>
         <p className="audit-legal">
-          Calcul de la note : 100 points par secteur où vous êtes 1er, 80 si vous êtes 2e ou 3e,
-          40 de la 4e à la 10e place, 0 au-delà. La note est la moyenne.
+          Calcul de la note&nbsp;: 100 points par secteur où vous êtes 1er, 80 si vous êtes 2e ou
+          3e, 40 de la 4e à la 10e place, 0 au-delà. La note est la moyenne.
         </p>
       </section>
 
-      <section className="audit-block">
+      <section className="card audit-block">
         <h2 className="audit-h2">Relevé point par point</h2>
         <p className="audit-lede">
-          Mot-clé analysé : « {releve.motCle} ». Chaque ligne correspond à une recherche
+          Mot-clé analysé&nbsp;: «&nbsp;{releve.motCle}&nbsp;». Chaque ligne correspond à une recherche
           effectuée depuis un endroit précis de votre zone d&apos;intervention.
         </p>
         <table className="audit-table">
@@ -263,7 +266,6 @@ export default async function AuditPage({
               <th>Secteur</th>
               <th>Position</th>
               <th>Situation</th>
-              <th>Qui est 1er</th>
             </tr>
           </thead>
           <tbody>
@@ -281,7 +283,6 @@ export default async function AuditPage({
                     : `${p.position}${p.position === 1 ? "re" : "e"}`}
                 </td>
                 <td>{STATUS_TEXT[p.status]}</td>
-                <td>{p.status === "top1" ? "— vous" : (p.rival ?? "—")}</td>
               </tr>
             ))}
           </tbody>
@@ -289,7 +290,7 @@ export default async function AuditPage({
         <p className="audit-attrib">Données Google Maps</p>
       </section>
 
-      <section className="audit-block">
+      <section className="card audit-block">
         <h2 className="audit-h2">Ce que cela signifie</h2>
         <div className="audit-cards">
           <div className="audit-card good">
@@ -302,7 +303,7 @@ export default async function AuditPage({
             <div className="audit-card-t">secteurs où vous êtes 4e à 10e</div>
             <p>
               Vous existez, mais hors du pack. C&apos;est la zone où un gain de quelques places
-              change tout — le travail y est le plus rentable.
+              change tout. Le travail y est le plus rentable.
             </p>
           </div>
           <div className="audit-card bad">
@@ -322,14 +323,14 @@ export default async function AuditPage({
               {meilleure === 1 ? "re" : "e"}
             </b>
             . C&apos;est la preuve que
-            votre fiche est capable de ressortir — le travail consiste à étendre cette
-            performance aux secteurs où elle ne se produit pas encore.
+            votre fiche est capable de ressortir. Le travail consiste à obtenir la même place dans
+            les autres secteurs.
           </p>
         )}
       </section>
 
-      <section className="audit-block">
-        <h2 className="audit-h2">Et l&apos;IA, parle-t-elle de vous ?</h2>
+      <section className="card audit-block">
+        <h2 className="audit-h2">Et l&apos;IA, parle-t-elle de vous&nbsp;?</h2>
         <Suspense
           fallback={
             <p className="audit-lede" role="status">
@@ -346,7 +347,7 @@ export default async function AuditPage({
         </Suspense>
       </section>
 
-      <section className="audit-block">
+      <section className="card audit-block">
         <h2 className="audit-h2">La formule que nous vous conseillons</h2>
         <p className="audit-lede">{conseil.pourquoi}</p>
         <div className="audit-cards">
@@ -365,7 +366,7 @@ export default async function AuditPage({
           ))}
         </div>
         <p className="audit-legal">
-          Seul Google décide du classement : aucune formule ne garantit une place. Nous agissons
+          Seul Google décide du classement&nbsp;: aucune formule ne garantit une place. Nous agissons
           sur ce qui dépend de vous, les avis et une fiche vivante, et nous mesurons le résultat
           chaque semaine.
         </p>
@@ -379,14 +380,19 @@ export default async function AuditPage({
         </p>
         <Link
           href={`/onboarding?entreprise=${encodeURIComponent(releve.etablissement.nom)}`}
-          className="btn no-print"
+          className="lp-btn btn-blanc no-print"
         >
           Créer mon compte MapArtisans
         </Link>
         <p className="audit-cta-print">
-          Pour démarrer : mapartisans.com/onboarding
+          Pour démarrer&nbsp;: mapartisans.com/onboarding
         </p>
       </section>
+
+      <p className="audit-legal no-print">
+        Pour garder cet audit en PDF&nbsp;: imprimez la page, puis choisissez «&nbsp;Enregistrer au
+        format PDF&nbsp;».
+      </p>
 
       <footer className="audit-foot">
         {/* « Édité en Suisse » : la mention précédente accolait le nom de la marque
@@ -397,6 +403,8 @@ export default async function AuditPage({
         <span>MapArtisans · Édité en Suisse</span>
         <span>Audit généré le {aujourdhui}</span>
       </footer>
+    </main>
+    <PiedDePage />
     </div>
   );
 }

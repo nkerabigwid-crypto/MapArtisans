@@ -59,6 +59,17 @@ export default function FichesAdmin({ fiches }: { fiches: Fiche[] }) {
       La fiche est en ligne
     </button>
   );
+  const qui = (f: Fiche, detail: string) => (
+    <div className="admin-qui">
+      <span className="pb-pastille" aria-hidden="true">
+        {f.nom.trim().charAt(0).toUpperCase()}
+      </span>
+      <div>
+        <h3>{f.nom}</h3>
+        <p>{detail}</p>
+      </div>
+    </div>
+  );
   const titre = (texte: string, n: number) => (
     <h2 className="admin-section">
       {texte} <span className="admin-compte">{n}</span>
@@ -78,10 +89,9 @@ export default function FichesAdmin({ fiches }: { fiches: Fiche[] }) {
         {de("en_cours").length === 0 && <p className="admin-vide">Rien à préparer.</p>}
         {de("en_cours").map((f) => (
           <div key={f.id} className="card avis-carte">
-            <p className="as-aide">
-              <strong>{f.nom}</strong> · {f.palier} · réponses du {jour(f.depuis)}
-              <br />
-              {f.infos?.dejaFiche ? "Fiche existante, à mettre à jour" : "Pas de fiche, à créer"}
+            {qui(f, `${f.palier}, réponses du ${jour(f.depuis)}`)}
+            <p className="pb-message">
+              {f.infos?.dejaFiche ? "Fiche existante, à mettre à jour." : "Pas de fiche, à créer."}
             </p>
             <dl className="fiche-infos">
               {CHAMPS_FICHE.filter((c) => f.infos?.[c.cle]).map((c) => (
@@ -118,9 +128,7 @@ export default function FichesAdmin({ fiches }: { fiches: Fiche[] }) {
         {de("infos").length === 0 && <p className="admin-vide">Personne à attendre.</p>}
         {de("infos").map((f) => (
           <div key={f.id} className="card avis-carte">
-            <p className="as-aide">
-              <strong>{f.nom}</strong> · {f.palier} · a payé le {jour(f.depuis)}
-            </p>
+            {qui(f, `${f.palier}, a payé le ${jour(f.depuis)}`)}
             <div className="as-boutons">
               <button
                 className="btn secondary"
@@ -137,23 +145,31 @@ export default function FichesAdmin({ fiches }: { fiches: Fiche[] }) {
 
       <section className="admin-bloc">
         {titre("En ligne", de("prete").length)}
-        {de("prete").map((f) => (
-          <div key={f.id} className="admin-ligne">
-            <span className="admin-label">{f.nom}</span>
-            <span className="admin-valeur">{jour(f.depuis)}</span>
+        {de("prete").length === 0 ? (
+          <p className="admin-vide">Aucune pour l&apos;instant.</p>
+        ) : (
+          <div className="card">
+            {de("prete").map((f) => (
+              <div key={f.id} className="admin-ligne">
+                <span className="admin-label">{f.nom}</span>
+                <span className="admin-valeur">{jour(f.depuis)}</span>
+              </div>
+            ))}
           </div>
-        ))}
+        )}
       </section>
 
       {arretees.length > 0 && (
         <section className="admin-bloc">
           {titre("Arrêtés : ne plus rien faire pour eux", arretees.length)}
-          {arretees.map((f) => (
-            <div key={f.id} className="admin-ligne">
-              <span className="admin-label">{f.nom}</span>
-              <span className="admin-valeur">ne paie plus</span>
-            </div>
-          ))}
+          <div className="card">
+            {arretees.map((f) => (
+              <div key={f.id} className="admin-ligne">
+                <span className="admin-label">{f.nom}</span>
+                <span className="admin-valeur">ne paie plus</span>
+              </div>
+            ))}
+          </div>
         </section>
       )}
     </>

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { faqParDefaut } from "@/lib/faq";
+import Bandeau from "./Bandeau";
+import { ChatIcon } from "./icons";
 
 interface Faq {
   id: string;
@@ -132,7 +134,11 @@ export default function AssistantView({
 
   return (
     <section className="view" aria-label="Assistant">
-      <div className="section-label">Votre assistant</div>
+      <Bandeau
+        icone={<ChatIcon />}
+        titre="Votre assistant virtuel"
+        texte="Il répond à vos clients jour et nuit, avec ce que vous lui apprenez."
+      />
       <div className="card">
         <div className="settings-row">
           <div>

@@ -1,6 +1,9 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import AvisAdmin from "@/components/AvisAdmin";
+import Bandeau from "@/components/Bandeau";
+import { StarIcon } from "@/components/icons";
 import { accesAutorise, type EtatAbonnement } from "@/lib/server/essai";
 import { getRepo } from "@/lib/server/repo";
 import { sessionCookie, verifySession } from "@/lib/server/session";
@@ -46,7 +49,15 @@ export default async function Page() {
   );
   return (
     <main className="admin">
-      <h1 className="admin-titre">Réponses aux avis</h1>
+      <Link className="admin-retour" href="/admin">
+        ← Administration
+      </Link>
+      <Bandeau
+        page
+        icone={<StarIcon />}
+        titre="Réponses aux avis"
+        texte="Vous lisez l'avis sur Google, nous écrivons la réponse, le client dit OK. Ensuite, vous la publiez."
+      />
       <AvisAdmin
         fiches={fiches.sort((a, b) => Number(b.geree) - Number(a.geree) || a.nom.localeCompare(b.nom))}
         // Une réponse acceptée reste à publier à la main : pas pour un impayé.

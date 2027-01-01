@@ -1,4 +1,7 @@
-import Logo from "@/components/Logo";
+import Bandeau from "@/components/Bandeau";
+import EntetePublic from "@/components/EntetePublic";
+import PiedDePage from "@/components/PiedDePage";
+import { SearchIcon } from "@/components/icons";
 
 /**
  * Le formulaire d'entrée de l'audit public.
@@ -33,54 +36,50 @@ export default function FormulaireAudit({
   erreur?: string;
 }) {
   return (
-    <div className="audit">
-      <header className="audit-head">
-        <div>
-          <div className="audit-eyebrow">Audit SEO local et Google Maps</div>
-          <h1 className="audit-title">Où vous trouve-t-on, quartier par quartier ?</h1>
-          <div className="audit-sub">
-            Gratuit, sans compte. Position mesurée en direct sur Google, puis trois questions
-            posées à l&apos;IA.
-          </div>
-        </div>
-        <Logo taille={1.6} />
-      </header>
+    <div className="lp">
+    <EntetePublic />
+    <main className="audit">
+      <Bandeau
+        page
+        icone={<SearchIcon />}
+        etiquette="Audit SEO local et Google Maps"
+        titre="Où vous trouve-t-on, quartier par quartier&nbsp;?"
+        texte="Gratuit, sans compte. Votre position mesurée en direct sur Google, puis trois questions posées à l'IA."
+      />
 
       {erreur ? (
-        <p className="legal-alerte" role="alert">
+        <p className="ob-erreur" role="alert">
           {erreur}
         </p>
       ) : null}
 
-      <form method="get" className="audit-form">
-        <div className="audit-form-ligne">
-          <label htmlFor="nom">Nom de votre entreprise</label>
+      <form method="get" className="card da-form">
+          <label className="field-label" htmlFor="nom">Nom de votre entreprise</label>
           <input
             id="nom"
+            className="field-control"
             name="nom"
             required
             defaultValue={nom}
             placeholder="SOS Home Sàrl"
             autoComplete="organization"
           />
-        </div>
 
-        <div className="audit-form-ligne">
-          <label htmlFor="ville">Ville</label>
+          <label className="field-label" htmlFor="ville">Ville</label>
           <input
             id="ville"
+            className="field-control"
             name="ville"
             required
             defaultValue={ville}
             placeholder="Genève"
             autoComplete="address-level2"
           />
-        </div>
 
-        <div className="audit-form-ligne">
-          <label htmlFor="metier">Votre métier</label>
+          <label className="field-label" htmlFor="metier">Votre métier</label>
           <input
             id="metier"
+            className="field-control"
             name="metier"
             required
             maxLength={50}
@@ -91,18 +90,18 @@ export default function FormulaireAudit({
               entreprise par sa raison sociale, on cherche un métier près de
               chez soi. Il était facultatif, et l'audit cherchait alors le
               premier mot du nom. */}
-        </div>
 
-        <button type="submit" className="lp-btn">
+        <button type="submit" className="btn">
           Voir ma position
         </button>
       </form>
 
       <p className="audit-legal">
-        Aucun classement n&apos;est garanti : l&apos;algorithme de Google n&apos;est contrôlé
-        par personne d&apos;autre que Google. Ce relevé mesure votre position à un instant
-        donné, il ne la promet pas.
+        Seul Google décide du classement&nbsp;: personne ne peut vous garantir une place. Ce relevé
+        mesure votre position aujourd&apos;hui.
       </p>
+    </main>
+    <PiedDePage />
     </div>
   );
 }

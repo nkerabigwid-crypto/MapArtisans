@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import PiedDePage from "@/components/PiedDePage";
 import GeoPin from "@/components/GeoPin";
-import { ordinalFr } from "@/lib/format";
+import { insecables, ordinalFr } from "@/lib/format";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { BlurFade } from "@/components/ui/blur-fade";
 import { DotPattern } from "@/components/ui/dot-pattern";
@@ -12,7 +12,9 @@ import { PLANS, geoGrid, getGridStatus } from "@/lib/data";
 import { THEMES } from "@/lib/diagnostic";
 import { TRADE_LABELS } from "@/lib/trades";
 import GainSimulator from "@/components/marketing/GainSimulator";
+import Bandeau from "@/components/Bandeau";
 import EntetePublic from "@/components/EntetePublic";
+import { AgendaIcon, PhoneIcon, PinIcon, StarIcon } from "@/components/icons";
 import { donneesAccueil } from "@/lib/donneesStructurees";
 
 export const metadata: Metadata = {
@@ -26,14 +28,17 @@ export const metadata: Metadata = {
 
 const PAINS = [
   {
+    icone: <AgendaIcon />,
     t: "Pas le temps ?",
     d: "Vous êtes avec vos clients toute la journée. Demander un avis à chaque client passe après tout le reste — et souvent, ça ne passe jamais.",
   },
   {
+    icone: <StarIcon />,
     t: "Trop peu d'avis ?",
     d: "Vos clients sont contents, mais n'y pensent pas une fois rentrés. Entre deux entreprises, on appelle celle dont les avis sont récents.",
   },
   {
+    icone: <PinIcon />,
     t: "Introuvable à deux rues ?",
     d: "On peut être premier devant sa porte et absent dans la commune voisine. Sans le mesurer, personne ne le sait.",
   },
@@ -41,32 +46,26 @@ const PAINS = [
 
 const FEATURES = [
   {
-    n: "01",
     t: "La demande d'avis automatique",
     d: "Vous notez les clients servis dans la journée. Deux heures plus tard, chacun reçoit un SMS avec le lien direct vers votre fiche Google. Tous le reçoivent, contents ou non : c'est la règle de Google, et elle protège votre fiche.",
   },
   {
-    n: "02",
     t: "Une réponse à chaque avis",
     d: "Un avis arrive, bon ou mauvais. Vous recevez la réponse par e-mail, écrite pour votre métier. Vous dites OK, nous la publions. Rien ne part sans vous.",
   },
   {
-    n: "03",
     t: "L'assistant virtuel",
     d: "Il répond à vos clients jour et nuit, sur votre site ou par un simple lien. Il retient ce que vous lui apprenez, note les demandes de rendez-vous et vous prévient par SMS.",
   },
   {
-    n: "04",
     t: "La Geo-Grid, sans jargon",
     d: "Votre visibilité quartier par quartier, relevée chaque semaine. Un point vert, ambre ou rouge par zone : vous voyez d'un coup d'œil où l'on ne vous trouve pas.",
   },
   {
-    n: "05",
     t: "Le rapport SMS hebdomadaire",
     d: "Pas de tableau de bord à consulter. Un SMS par semaine : votre position, et ce qui a changé depuis la semaine d'avant.",
   },
   {
-    n: "06",
     t: "Le QR code de collecte d'avis",
     d: "Au comptoir, sur vos factures, sur votre véhicule. Le client scanne, il arrive sur votre formulaire d'avis Google. Présenté à tout le monde, sans tri : c'est la seule méthode que Google autorise, et celle qui ne met jamais votre fiche en danger.",
   },
@@ -214,7 +213,10 @@ export default function LandingPage() {
           {PAINS.map((p, i) => (
             <BlurFade key={p.t} delay={0.12 + i * 0.07} inView>
               <div className="lp-pain">
-                <div className="lp-pain-t">{p.t}</div>
+                <span className="pb-pastille" aria-hidden="true">
+                  {p.icone}
+                </span>
+                <h3 className="lp-pain-t">{insecables(p.t)}</h3>
                 <p className="lp-pain-d">{p.d}</p>
               </div>
             </BlurFade>
@@ -223,7 +225,8 @@ export default function LandingPage() {
 
         <BlurFade delay={0.15} inView>
           <div className="lp-grid-demo">
-            <div className="lp-grid-kw">« {geoGrid.keyword} »</div>
+            <p className="dg-mot">Exemple</p>
+            <h3 className="lp-grid-kw">«&nbsp;{geoGrid.keyword}&nbsp;»</h3>
             <div className="lp-grid">
               {geoGrid.points.map((p) => (
                 // Le quartier est SOUS le repère, pas dedans : la tête du
@@ -240,13 +243,13 @@ export default function LandingPage() {
               ))}
             </div>
             <div className="lp-grid-legend">
-              <span><i style={{ background: "var(--rank-top1)" }} />Top 3 — on vous appelle</span>
-              <span><i style={{ background: "var(--status-warn)" }} />4 à 10 — on ne vous voit pas</span>
-              <span><i style={{ background: "var(--status-bad)" }} />Au-delà — vous n&apos;existez pas</span>
+              <span><i style={{ background: "var(--rank-top1)" }} />Top 3 : on vous appelle</span>
+              <span><i style={{ background: "var(--status-warn)" }} />4 à 10 : on ne vous voit pas</span>
+              <span><i style={{ background: "var(--status-bad)" }} />Au-delà : vous n&apos;existez pas</span>
             </div>
             <p className="lp-grid-note">
-              Exemple de relevé. {visibles} points sur {geoGrid.points.length} dans le top 3 — les
-              autres sont autant d&apos;appels qui partent chez un concurrent.
+              {visibles} points sur {geoGrid.points.length} dans le top 3. Les autres sont autant
+              d&apos;appels qui partent chez un concurrent.
             </p>
           </div>
         </BlurFade>
@@ -254,13 +257,13 @@ export default function LandingPage() {
         <BlurFade delay={0.25} inView>
           <div className="lp-inline-cta">
             <div>
-              <div className="lp-inline-t">Vous voulez voir votre propre carte ?</div>
+              <h3 className="lp-inline-t">Vous voulez voir votre propre carte&nbsp;?</h3>
               <div className="lp-inline-d">
                 Audit gratuit, sans compte : votre position sur Google, et ce que l&apos;IA dit de
                 vous.
               </div>
             </div>
-            <Link href="/audit" className="lp-btn">
+            <Link href="/audit" className="lp-btn btn-blanc">
               Faire mon audit
             </Link>
           </div>
@@ -289,34 +292,39 @@ export default function LandingPage() {
         </BlurFade>
         <div className="lp-features">
           {FEATURES.map((f, i) => (
-            <BlurFade key={f.n} delay={0.1 + i * 0.07} inView>
+            <BlurFade key={f.t} delay={0.1 + i * 0.07} inView>
               <div className="lp-feature">
-                <span className="lp-feature-n">{f.n}</span>
+                <span className="pg-numero" aria-hidden="true">
+                  {i + 1}
+                </span>
                 <div>
-                  <div className="lp-feature-t">{f.t}</div>
-                  <p className="lp-feature-d">{f.d}</p>
+                  <h3 className="lp-feature-t">{f.t}</h3>
+                  <p className="lp-feature-d">{insecables(f.d)}</p>
                 </div>
               </div>
             </BlurFade>
           ))}
         </div>
-        <BlurFade delay={0.4} inView>
-          <div className="lp-inline-cta">
-            <div>
-              <div className="lp-inline-t">Deux minutes suffisent pour commencer</div>
-              <div className="lp-inline-d">Quatorze jours d&apos;essai avec Basique, sans carte bancaire.</div>
-            </div>
-            <Link href="/onboarding" className="lp-btn">
-              Essayer
-            </Link>
-          </div>
+        {/* À part des fonctions numérotées, et sans bouton : il n'est pas encore livré. */}
+        <BlurFade delay={0.15} inView>
+          <Bandeau
+            icone={<PhoneIcon />}
+            etiquette="Bientôt"
+            titre="Un assistant répond à votre téléphone"
+            texte={
+              <>
+                Vous êtes en plein travail&nbsp;? Il répond, note le rendez-vous et vous alerte par
+                SMS. Prévu dans la formule Professionnel.
+              </>
+            }
+          />
         </BlurFade>
       </section>
 
       {/* ---------------- Simulateur ---------------- */}
       <section className="lp-section">
         <BlurFade delay={0.05} inView>
-          <p className="lp-label">Est-ce rentable pour vous ?</p>
+          <p className="lp-label">Est-ce rentable pour vous&nbsp;?</p>
           <h2 className="lp-h2">Faites le calcul avec vos propres chiffres.</h2>
           <p className="lp-lede">
             Pas de moyenne inventée : indiquez ce que vous facturez réellement, on vous dit à
@@ -325,6 +333,17 @@ export default function LandingPage() {
         </BlurFade>
         <BlurFade delay={0.15} inView>
           <GainSimulator planAmount={PLANS[0].amount} />
+        </BlurFade>
+        <BlurFade delay={0.15} inView>
+          <div className="lp-inline-cta">
+            <div>
+              <h3 className="lp-inline-t">Deux minutes suffisent pour commencer</h3>
+              <div className="lp-inline-d">Quatorze jours d&apos;essai avec Basique, sans carte bancaire.</div>
+            </div>
+            <Link href="/onboarding" className="lp-btn btn-blanc">
+              Essayer
+            </Link>
+          </div>
         </BlurFade>
       </section>
 
@@ -356,8 +375,8 @@ export default function LandingPage() {
           {FAQ.map((f, i) => (
             <BlurFade key={f.q} delay={0.1 + i * 0.05} inView>
               <div className="lp-faq-item">
-                <div className="lp-faq-q">{f.q}</div>
-                <p className="lp-faq-a">{f.a}</p>
+                <h3 className="lp-faq-q">{insecables(f.q)}</h3>
+                <p className="lp-faq-a">{insecables(f.a)}</p>
               </div>
             </BlurFade>
           ))}
@@ -375,15 +394,8 @@ export default function LandingPage() {
           <p className="lp-final-p">
             La seule question, c&apos;est de savoir s&apos;il vous trouve.
           </p>
-          <Link href="/onboarding">
-            <ShimmerButton
-              className="lp-shimmer"
-              background="var(--bouton)"
-              shimmerColor="#ffffff"
-              borderRadius="999px"
-            >
-              Activer mon essai gratuit de 14 jours
-            </ShimmerButton>
+          <Link href="/onboarding" className="lp-btn btn-blanc">
+            Activer mon essai gratuit de 14 jours
           </Link>
           <p className="lp-reassure">Formule Basique, sans carte bancaire</p>
         </BlurFade>

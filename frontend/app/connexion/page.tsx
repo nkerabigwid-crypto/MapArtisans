@@ -6,7 +6,9 @@ import Link from "next/link";
 import { Form } from "@base-ui/react/form";
 import { useQueryParam } from "@/lib/useQueryParam";
 import ChampMotDePasse from "@/components/ChampMotDePasse";
+import Bandeau from "@/components/Bandeau";
 import EntetePublic from "@/components/EntetePublic";
+import { LockIcon } from "@/components/icons";
 
 export default function LoginPage() {
   const suite = useQueryParam("suite");
@@ -57,10 +59,13 @@ export default function LoginPage() {
       <EntetePublic masquerConnexion />
       <div className="app ob-app">
       <main className="ob-main">
-        <Form className="ob-form" onSubmit={handleSubmit}>
-          <h1 className="ob-title">Connexion</h1>
-          <p className="ob-lede">Accédez au tableau de bord de votre fiche Google.</p>
-
+        <Bandeau
+          page
+          icone={<LockIcon />}
+          titre="Connexion"
+          texte="Retrouvez votre position, vos avis et vos clients."
+        />
+        <Form className="card ob-form" onSubmit={handleSubmit}>
           <Field.Root name="email" className="field">
             <Field.Label className="field-label">Adresse e-mail</Field.Label>
             <Field.Control
@@ -83,11 +88,9 @@ export default function LoginPage() {
           </Field.Root>
 
           {error && (
-            <div className="card error-state" role="alert" style={{ marginBottom: "1rem" }}>
-              <p className="err-body" style={{ margin: 0 }}>
-                {error}
-              </p>
-            </div>
+            <p className="ob-erreur" role="alert">
+              {error}
+            </p>
           )}
 
           <button type="submit" className="btn ob-next" disabled={pending}>
@@ -98,11 +101,11 @@ export default function LoginPage() {
               promet. L'adresse déjà saisie est réutilisée : redemander ce
               qu'on vient de taper est le meilleur moyen de faire abandonner. */}
           {lienEnvoye ? (
-            <p className="auth-lien-envoye">{lienEnvoye}</p>
+            <p className="auth-lien-envoye" role="status">{lienEnvoye}</p>
           ) : (
             <button
               type="button"
-              className="auth-lien"
+              className="btn secondary auth-lien"
               disabled={lienEnCours || !email}
               onClick={async () => {
                 setLienEnCours(true);
@@ -128,16 +131,15 @@ export default function LoginPage() {
             >
               {lienEnCours
                 ? "Envoi…"
-                : "Recevoir un lien de connexion, sans mot de passe"}
+                : "Recevoir un lien, sans mot de passe"}
             </button>
           )}
-
-          {/* Sans cette ligne, un visiteur sans compte est dans une impasse —
-              y compris celui que le middleware vient de rediriger ici. */}
-          <p className="auth-bascule">
-            Pas encore de compte ? <Link href="/onboarding">Créer mon compte gratuitement</Link>
-          </p>
         </Form>
+        {/* Sans cette ligne, un visiteur sans compte est dans une impasse —
+            y compris celui que le middleware vient de rediriger ici. */}
+        <p className="auth-bascule">
+          Pas encore de compte&nbsp;? <Link href="/onboarding">Créer mon compte gratuitement</Link>
+        </p>
       </main>
     </div>
     </>

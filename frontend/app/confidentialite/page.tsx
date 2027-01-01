@@ -41,37 +41,37 @@ export default function ConfidentialitePage() {
     >
       <h2 className="legal-h2">Ce que nous traitons</h2>
       <p>
-        <strong>Vos données d&apos;artisan</strong> : adresse e-mail, mot de passe (jamais
+        <strong>Vos données d&apos;artisan</strong>&nbsp;: adresse e-mail, mot de passe (jamais
         stocké en clair — seule une empreinte l&apos;est), numéro de mobile si vous le
         renseignez, nom et métier de votre entreprise.
       </p>
       <p>
-        <strong>Les données de votre fiche Google</strong> : avis reçus, réponses publiées,
+        <strong>Les données de votre fiche Google</strong>&nbsp;: avis reçus, réponses publiées,
         positions relevées. Le nom, l&apos;adresse et les positions viennent des données
-        publiques de Google Maps ; les avis, de votre fiche, que vous nous avez confiée ou depuis
+        publiques de Google Maps&nbsp;; les avis, de votre fiche, que vous nous avez confiée ou depuis
         laquelle vous les copiez. Ils servent à votre tableau de bord et à préparer vos réponses. Ce
         que vous nous donnez pour préparer la fiche (adresse, horaires, téléphone, services) sert
         à la remplir sur Google.
       </p>
       <p>
-        <strong>Si vous connectez votre compte Google</strong> : nous lisons les avis de votre
+        <strong>Si vous connectez votre compte Google</strong>&nbsp;: nous lisons les avis de votre
         fiche, et les appels, itinéraires, clics et vues que Google y compte, par son accès
         officiel. Nous n&apos;y publions que les réponses que vous avez acceptées. L&apos;avis est
         transmis à OpenAI pour écrire la réponse, et à personne d&apos;autre. Les chiffres ne sont
-        pas enregistrés ; un avis que nous ne relisons plus est effacé sous trente jours. Vous
-        déconnectez votre compte dans les réglages : l&apos;accès est rendu à Google et les avis
+        pas enregistrés&nbsp;; un avis que nous ne relisons plus est effacé sous trente jours. Vous
+        déconnectez votre compte dans les réglages&nbsp;: l&apos;accès est rendu à Google et les avis
         lus sont effacés aussitôt.
       </p>
       <p>
-        <strong>Les données de vos clients</strong> : nom et téléphone de ceux à qui vous
+        <strong>Les données de vos clients</strong>&nbsp;: nom et téléphone de ceux à qui vous
         demandez un avis, motif et date des rendez-vous. Elles servent à envoyer cette demande et
         à tenir votre agenda, rien d&apos;autre. Chaque SMS contient un lien pour ne plus en
         recevoir.
       </p>
 
       <p>
-        <strong>Les messages écrits à un assistant virtuel</strong> : ils sont transmis à OpenAI
-        pour rédiger la réponse. Nous ne conservons pas la conversation : elle reste dans le
+        <strong>Les messages écrits à un assistant virtuel</strong>&nbsp;: ils sont transmis à OpenAI
+        pour rédiger la réponse. Nous ne conservons pas la conversation&nbsp;: elle reste dans le
         navigateur du visiteur, trente jours au plus, et il peut l&apos;effacer. Nous gardons
         seulement une demande de rendez-vous ou de rappel, et les questions restées sans réponse,
         reformulées sans nom ni numéro.
@@ -160,11 +160,11 @@ export default function ConfidentialitePage() {
       <p>
         À la résiliation, votre compte et vos données sont supprimés. Les sauvegardes existantes
         disparaissent d&apos;elles-mêmes sous trente jours. Les factures sont conservées dix
-        ans : la loi comptable l&apos;impose et nous ne pouvons pas y déroger.
+        ans&nbsp;: la loi comptable l&apos;impose et nous ne pouvons pas y déroger.
       </p>
       <p>
         <strong>Votre fiche Google reste la vôtre.</strong> Nous cessons d&apos;y publier, mais
-        rien n&apos;y est supprimé : les avis et réponses déjà en ligne restent en place.
+        rien n&apos;y est supprimé&nbsp;: les avis et réponses déjà en ligne restent en place.
       </p>
 
       <h2 className="legal-h2">Sécurité</h2>

@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import AccordAvis from "@/components/AccordAvis";
+import Bandeau from "@/components/Bandeau";
+import PageClient from "@/components/PageClient";
+import { StarIcon } from "@/components/icons";
 import { lireJetonAvis } from "@/lib/server/avis/jeton";
 import { getRepo } from "@/lib/server/repo";
 import { etapeAvis } from "@/lib/server/reviewPolicy";
@@ -21,25 +24,41 @@ export default async function PageAccord({ params }: { params: Promise<{ jeton: 
 
   if (!avis || !fiche) {
     return (
-      <main className="legal">
-        <h1 className="legal-h1">Ce lien n&apos;est plus valable</h1>
-        <p>Répondez à l&apos;e-mail reçu : une personne vous lira.</p>
-      </main>
+      <PageClient>
+        <Bandeau
+          page
+          icone={<StarIcon />}
+          titre="Ce lien n'est plus valable"
+          texte="Répondez à l'e-mail reçu&nbsp;: une personne vous lira."
+        />
+      </PageClient>
     );
   }
+  const auteur = avis.reviewerName ?? "Client Google";
   return (
-    <main className="legal">
-      <h1 className="legal-h1">Un avis pour {fiche.businessName}</h1>
-      <div className="modal-comment">
-        <div className="modal-stars" role="img" aria-label={`${avis.rating} étoiles sur 5`}>
-          {"★".repeat(avis.rating)}
-          {"☆".repeat(5 - avis.rating)}
+    <PageClient>
+      <Bandeau
+        page
+        icone={<StarIcon />}
+        titre={`Un avis pour ${fiche.businessName}`}
+        texte="Lisez notre réponse, changez-la si vous voulez, puis dites OK."
+      />
+      <div className="card">
+        <div className="pb-auteur">
+          <span className="pb-pastille" aria-hidden="true">
+            {auteur.trim().charAt(0).toUpperCase()}
+          </span>
+          <div>
+            <strong className="avis-nom">{auteur}</strong>
+            <div className="admin-etoiles" role="img" aria-label={`${avis.rating} étoiles sur 5`}>
+              {"★".repeat(avis.rating)}
+              {"☆".repeat(5 - avis.rating)}
+            </div>
+          </div>
         </div>
-        <strong>{avis.reviewerName ?? "Client Google"}</strong>
-        <br />
-        {avis.comment ?? "Une note, sans texte."}
+        <p className="pb-message">{avis.comment ?? "Une note, sans texte."}</p>
       </div>
       <AccordAvis jeton={jeton} reponse={avis.aiReplyDraft ?? ""} etape={etapeAvis(avis)} />
-    </main>
+    </PageClient>
   );
 }

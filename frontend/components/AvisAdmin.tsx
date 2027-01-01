@@ -56,11 +56,19 @@ export default function AvisAdmin({ fiches, avis }: { fiches: Fiche[]; avis: Avi
 
   const carte = (a: Avis) => (
     <>
-      <p className="as-aide">
-        <strong>{a.entreprise}</strong> · {a.auteur} · {etoiles(a.note)}
-        <br />
-        {a.texte ?? "Une note, sans texte."}
+      <div className="admin-qui">
+        <span className="pb-pastille" aria-hidden="true">
+          {a.auteur.trim().charAt(0).toUpperCase()}
+        </span>
+        <div>
+          <h3>{a.auteur}</h3>
+          <p>{a.entreprise}</p>
+        </div>
+      </div>
+      <p className="admin-etoiles" role="img" aria-label={`${a.note} étoiles sur 5`}>
+        {etoiles(a.note)}
       </p>
+      <p className="pb-message">{a.texte ?? "Une note, sans texte."}</p>
       <p className="avis-reponse">{a.reponse}</p>
     </>
   );
@@ -124,7 +132,7 @@ export default function AvisAdmin({ fiches, avis }: { fiches: Fiche[]; avis: Avi
           </p>
         ) : (
           <form
-            className="da-form"
+            className="card da-form"
             onSubmit={(e) => {
               e.preventDefault();
               const f = e.currentTarget;
@@ -207,22 +215,27 @@ export default function AvisAdmin({ fiches, avis }: { fiches: Fiche[]; avis: Avi
 
       <section className="admin-bloc">
         <h2 className="admin-section">Qui nous a ajoutés comme gestionnaire ?</h2>
-        {fiches.length === 0 && <p className="admin-vide">Aucune fiche active.</p>}
-        {fiches.map((f) => (
-          <label key={f.id} className="admin-ligne">
-            <span className="admin-label">
-              {f.nom}, {f.ville}
-            </span>
-            <input
-              type="checkbox"
-              checked={f.geree}
-              disabled={occupe}
-              onChange={(e) =>
-                void appeler("PATCH", { ficheId: f.id, gestionnaire: e.target.checked }, "Enregistré.")
-              }
-            />
-          </label>
-        ))}
+        {fiches.length === 0 ? (
+          <p className="admin-vide">Aucune fiche active.</p>
+        ) : (
+          <div className="card">
+            {fiches.map((f) => (
+              <label key={f.id} className="admin-ligne">
+                <span className="admin-label">
+                  {f.nom}, {f.ville}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={f.geree}
+                  disabled={occupe}
+                  onChange={(e) =>
+                    void appeler("PATCH", { ficheId: f.id, gestionnaire: e.target.checked }, "Enregistré.")
+                  }
+                />
+              </label>
+            ))}
+          </div>
+        )}
       </section>
     </>
   );

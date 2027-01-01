@@ -1,6 +1,9 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import Bandeau from "@/components/Bandeau";
 import FichesAdmin from "@/components/FichesAdmin";
+import { PinIcon } from "@/components/icons";
 import { PLANS } from "@/lib/data";
 import { accesAutorise } from "@/lib/server/essai";
 import { etapePreparation } from "@/lib/server/fiche/preparation";
@@ -27,8 +30,15 @@ export default async function Page() {
   const fiches = await repo.listerPreparationsFiche();
   return (
     <main className="admin">
-      <h1 className="admin-titre">Fiches à préparer</h1>
-      <p className="admin-sous-titre">Une ligne arrive ici à chaque premier mois payé.</p>
+      <Link className="admin-retour" href="/admin">
+        ← Administration
+      </Link>
+      <Bandeau
+        page
+        icone={<PinIcon />}
+        titre="Fiches à préparer"
+        texte="Un client arrive ici à son premier mois payé. Nous créons sa fiche Google, ou nous la mettons à jour."
+      />
       <FichesAdmin
         fiches={fiches.map((p) => ({
           id: p.companyId,

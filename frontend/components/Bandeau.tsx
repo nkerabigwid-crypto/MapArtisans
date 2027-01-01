@@ -5,21 +5,27 @@ import { PhoneIcon } from "./icons";
 interface BandeauProps {
   icone: ReactNode;
   titre: string;
-  texte: string;
+  texte?: ReactNode;
+  /** Titre de la page entière, et non d'un écran du tableau de bord. */
+  page?: boolean;
+  /** Pastille au-dessus du titre. */
+  etiquette?: string;
   children?: ReactNode;
 }
 
 const PRIX = PLANS.find((p) => p.id === "professionnel")!.amount;
 
-/** Tête mauve d'un écran : ce qu'il y a à savoir, avant le détail. */
-export default function Bandeau({ icone, titre, texte, children }: BandeauProps) {
+/** Tête mauve d'un écran ou d'une page : ce qu'il y a à savoir, avant le détail. */
+export default function Bandeau({ icone, titre, texte, page, etiquette, children }: BandeauProps) {
+  const Titre = page ? "h1" : "h2";
   return (
     <div className="dg-tete">
       <span className="pb-icone" aria-hidden="true">
         {icone}
       </span>
-      <h2 className="pb-titre">{titre}</h2>
-      <p className="pb-texte">{texte}</p>
+      {etiquette && <p className="pb-etiquette">{etiquette}</p>}
+      <Titre className="pb-titre">{titre}</Titre>
+      {texte && <p className="pb-texte">{texte}</p>}
       {children}
     </div>
   );
@@ -50,10 +56,16 @@ export function OffreProfessionnel(props: Omit<BandeauProps, "children">) {
   );
 }
 
-export function Etapes({ etapes }: { etapes: { titre: string; texte: string }[] }) {
+export function Etapes({
+  etapes,
+  titre = "Comment ça se passe",
+}: {
+  etapes: { titre: string; texte: string }[];
+  titre?: string;
+}) {
   return (
     <div className="card">
-      <h3 className="pb-sous-titre">Comment ça se passe</h3>
+      <h3 className="pb-sous-titre">{titre}</h3>
       <ol className="pb-etapes">
         {etapes.map((e, i) => (
           <li key={e.titre}>

@@ -68,13 +68,13 @@ export default function RechercheFiche({
   if (trouvee) {
     return (
       <form className="card fiche-trouvee" onSubmit={confirmer}>
-        <div className="fiche-question">C&apos;est bien la vôtre ?</div>
+        <div className="fiche-question">C&apos;est bien la vôtre&nbsp;?</div>
         <div className="fiche-nom">{trouvee.nom}</div>
         {trouvee.adresse && <div className="fiche-adresse">{trouvee.adresse}</div>}
 
         <div className="field fiche-motcle">
           <label className="field-label" htmlFor="fiche-motcle">
-            Que tapent vos clients dans Google pour vous trouver ?
+            Que tapent vos clients dans Google pour vous trouver&nbsp;?
           </label>
           <input
             id="fiche-motcle"
