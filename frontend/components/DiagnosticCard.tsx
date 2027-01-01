@@ -178,7 +178,7 @@ export default function DiagnosticCard({
           {iaPossible && (
             <div className="card">
               <p className="dg-mot">Visibilité IA</p>
-              <h3 className="dg-question">Et l&apos;IA, vous conseille-t-elle ?</h3>
+              <h3 className="dg-question">Et l&apos;IA, vous conseille-t-elle&nbsp;?</h3>
               <p className="dg-texte">
                 De plus en plus de clients demandent à une IA qui appeler. Nous lui posons trois
                 questions, comme un client. Cette première mesure est offerte.

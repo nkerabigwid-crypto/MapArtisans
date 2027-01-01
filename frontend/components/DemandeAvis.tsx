@@ -70,13 +70,7 @@ export default function DemandeAvis({ profileId }: { profileId: string }) {
   }
 
   return (
-    <div className="card demande-avis">
-      <div className="da-titre">Qui avez-vous servi ?</div>
-      <p className="da-lede">
-        Écrivez vos clients du jour. Chacun reçoit la demande d&apos;avis par SMS deux heures plus
-        tard, entre 9 h et 19 h, jamais le dimanche.
-      </p>
-
+    <div className="card">
       <form onSubmit={envoyer} className="da-form">
         <label className="field-label" htmlFor="da-clients">
           Un client par ligne : nom et mobile
@@ -97,7 +91,7 @@ export default function DemandeAvis({ profileId }: { profileId: string }) {
             {erreur}
           </p>
         )}
-        <button type="submit" className="btn" disabled={occupe || !texte.trim()}>
+        <button type="submit" className="btn" disabled={occupe}>
           {occupe ? "Enregistrement…" : "Demander leur avis"}
         </button>
       </form>

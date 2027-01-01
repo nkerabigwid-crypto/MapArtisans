@@ -93,9 +93,12 @@ export default function MotsCles({
           </form>
         ) : (
           max === 1 && (
-            <p className="field-desc">
-              La formule Essentiel en suit cinq. <a href="/abonnement">Voir les formules</a>
-            </p>
+            <div className="motcle-plus">
+              <p>La formule Essentiel en suit cinq.</p>
+              <a className="btn" href="/abonnement">
+                Voir les formules
+              </a>
+            </div>
           )
         )}
         {erreur && (

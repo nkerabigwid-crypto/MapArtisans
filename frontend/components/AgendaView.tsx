@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import AjoutRendezVous from "./AjoutRendezVous";
+import Bandeau, { Etapes, OffreProfessionnel } from "./Bandeau";
+import { AgendaIcon } from "./icons";
 
 export interface RendezVous {
   id: string;
@@ -24,6 +26,15 @@ interface AgendaViewProps {
   /** Renvoie ce qu'il advient de la demande d'avis, ou `null`. */
   onStatut: (id: string, statut: "honored" | "canceled") => Promise<string | null>;
 }
+
+const ETAPES = [
+  { titre: "Vous notez le rendez-vous", texte: "Le nom, le mobile, le jour et l'heure." },
+  { titre: "Vous touchez «\u00a0Client servi\u00a0»", texte: "Une fois le travail terminé." },
+  {
+    titre: "La demande d'avis part toute seule",
+    texte: "Par SMS, entre 9\u00a0h et 19\u00a0h, jamais le dimanche.",
+  },
+];
 
 /**
  * Agenda de l'artisan.
@@ -71,27 +82,69 @@ export default function AgendaView({
     }
   }
 
+  const ajout = inclus && profileId && (
+    <AjoutRendezVous profileId={profileId} onAjoute={onAjoute} />
+  );
+
   if (rendezVous.length === 0) {
     return (
-      <div className="agenda">
-        <h2 className="agenda-titre">Agenda</h2>
-        <p className="agenda-vide">
-          {inclus
-            ? "Aucun rendez-vous pour l'instant. Après chaque visite, touchez « Client servi » : la demande d'avis part toute seule."
-            : assistant
-              ? "Les demandes reçues par votre assistant s'affichent ici. Pour y noter aussi vos propres rendez-vous, passez à Professionnel."
-              : "L'agenda est inclus dans la formule Professionnel."}
-        </p>
-        {inclus && profileId && <AjoutRendezVous profileId={profileId} onAjoute={onAjoute} />}
-      </div>
+      <section className="view" aria-label="Agenda">
+        {inclus ? (
+          <Bandeau
+            icone={<AgendaIcon />}
+            titre="Aucun rendez-vous pour l'instant"
+            texte="Notez le premier\u00a0: après la visite, la demande d'avis part toute seule."
+          />
+        ) : (
+          <OffreProfessionnel
+            icone={<AgendaIcon />}
+            titre="Vos rendez-vous, et les avis qui suivent"
+            texte={
+              assistant
+                ? "Les demandes reçues par votre assistant s'affichent ici. Avec Professionnel, vous y notez aussi vos propres rendez-vous."
+                : "Notez vos clients ici. Après la visite, la demande d'avis part toute seule."
+            }
+          />
+        )}
+        {ajout}
+        {!inclus && (
+          <figure className="card pb-exemple">
+            <figcaption className="dg-mot">Exemple</figcaption>
+            <p className="agenda-jour">Mardi, 14:00</p>
+            <p className="pb-message">Marie Dupont</p>
+            <ul className="pb-reseaux" aria-label="Ce que vous indiquez ensuite">
+              <li>Client servi</li>
+              <li>Annulé</li>
+            </ul>
+          </figure>
+        )}
+        <Etapes etapes={ETAPES} />
+      </section>
     );
   }
 
-  return (
-    <div className="agenda">
-      <h2 className="agenda-titre">Agenda</h2>
+  const prochain = aVenir.find((r) => !quand(r.requestedAt).passe);
+  const aTraiter = aVenir.filter((r) => quand(r.requestedAt).passe).length;
 
-      {inclus && profileId && <AjoutRendezVous profileId={profileId} onAjoute={onAjoute} />}
+  return (
+    <section className="view" aria-label="Agenda">
+      <Bandeau
+        icone={<AgendaIcon />}
+        titre={
+          aVenir.length === 0
+            ? "Aucun rendez-vous à venir"
+            : `${aVenir.length} rendez-vous ${aTraiter > 0 ? "en cours" : "à venir"}`
+        }
+        texte={
+          aTraiter > 0
+            ? `${aTraiter === 1 ? "Une visite est passée" : `${aTraiter} visites sont passées`}\u00a0: touchez «\u00a0Client servi\u00a0» ou «\u00a0Annulé\u00a0».`
+            : prochain
+              ? `Le prochain\u00a0: ${prochain.clientName}, ${quand(prochain.requestedAt).jour} à ${quand(prochain.requestedAt).heure}.`
+              : "Le prochain que vous notez s'affiche ici."
+        }
+      />
+
+      {ajout}
 
       {info && (
         <p className="da-succes" role="status">
@@ -99,9 +152,7 @@ export default function AgendaView({
         </p>
       )}
 
-      {aVenir.length === 0 ? (
-        <p className="agenda-vide">Aucun rendez-vous à venir.</p>
-      ) : (
+      {aVenir.length > 0 && (
         <ul className="agenda-liste">
           {aVenir.map((r) => {
             const t = quand(r.requestedAt);
@@ -146,7 +197,7 @@ export default function AgendaView({
 
       {traites.length > 0 && (
         <>
-          <h3 className="agenda-sous-titre">Traités</h3>
+          <h3 className="section-label">Traités</h3>
           <ul className="agenda-liste agenda-liste--traites">
             {traites.map((r) => {
               const t = quand(r.requestedAt);
@@ -165,6 +216,6 @@ export default function AgendaView({
           </ul>
         </>
       )}
-    </div>
+    </section>
   );
 }

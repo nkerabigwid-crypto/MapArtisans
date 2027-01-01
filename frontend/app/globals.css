@@ -2495,12 +2495,6 @@ a:has(button) { color: inherit; text-decoration: none; }
 }
 
 /* --- Demande d'avis apres intervention --------------------------------- */
-.demande-avis { margin-top: 1rem; }
-.da-titre {
-  font-family: var(--font-barlow-condensed), sans-serif;
-  font-weight: 700; font-size: 1.15rem; margin-bottom: 0.3rem;
-}
-.da-lede { font-size: var(--t-sm); color: var(--ink-soft); line-height: 1.5; margin: 0 0 1rem; }
 .da-form { display: flex; flex-direction: column; gap: 0.5rem; }
 .da-form .btn { margin-top: 0.3rem; }
 .da-succes {
@@ -2709,33 +2703,9 @@ a:has(button) { color: inherit; text-decoration: none; }
    Consulté entre deux interventions, sur un téléphone, parfois avec des gants.
    D'où des cibles tactiles larges et un prochain rendez-vous immédiatement
    lisible sans effort de lecture. */
-.agenda { padding: var(--s-4) var(--s-4) var(--s-8); }
-
-.agenda-titre {
-  margin: 0 0 var(--s-4);
-  font-size: var(--t-lg);
-  color: var(--ink);
-}
-
-.agenda-sous-titre {
-  margin: var(--s-6) 0 var(--s-2);
-  font-size: var(--t-xs);
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-faint);
-}
-
-.agenda-vide {
-  margin: 0;
-  font-size: var(--t-sm);
-  line-height: 1.55;
-  color: var(--ink-soft);
-}
-
 /* Etat vide d'une vue du tableau de bord.
-   Meme traitement que .agenda-vide, dont elle reprend la mesure : deux ecrans
-   qui disent « il n'y a rien ici » ne doivent pas le dire de deux facons. */
+   Deux ecrans qui disent « il n'y a rien ici » ne doivent pas le dire de deux
+   facons. */
 .vue-vide {
   margin: 0;
   padding: 0 var(--s-4);
@@ -3414,12 +3384,73 @@ a.btn { text-decoration: none; }
 .dg-controle-nom { font-weight: 600; color: var(--ink); }
 .dg-controle-constat { color: var(--ink-soft); }
 
+/* --- Tableau de bord : lisible à bout de bras ------------------------------
+   Les écrans se lisent entre deux chantiers. Rien sous 15 px, de l'encre pleine
+   pour ce qui se lit, le gris pour ce qui accompagne. Limité à `.app` : les
+   mêmes classes servent à l'inscription et à l'administration. */
+.app .section-label { margin: 1.1rem 0 -0.2rem; font-size: 1.6rem; font-weight: 700; line-height: 1.1; letter-spacing: 0; text-transform: none; color: var(--ink); text-wrap: balance; }
+.app .btn { font-size: 1.2rem; }
+.app .as-aide, .app .ia-note, .app .field-desc, .app .empty-state, .app .da-regle, .app .qr-note, .app .clients-vide, .app .vue-vide, .app .da-succes { font-size: var(--t-base); font-weight: 500; line-height: 1.5; color: var(--ink); text-wrap: pretty; }
+.app .da-succes { color: var(--status-good); }
+.app .clients-vide, .app .vue-vide { padding: 1rem 1.1rem; max-width: none; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper-raised); }
+.app .field-label { font-size: 1.1rem; }
+.app .pill { font-size: 1.1rem; color: var(--ink); }
+.app .pill.active { color: var(--accent-ink); }
+.app .badge { font-family: inherit; font-size: var(--t-sm); font-weight: 600; letter-spacing: 0; text-transform: none; padding: 0.15rem 0.7rem; }
+.app .da-form .btn, .app .qr-card .btn { width: 100%; box-sizing: border-box; text-decoration: none; }
+
+.pos-nombre { margin: 0; font-family: var(--font-barlow-condensed), sans-serif; font-weight: 700; font-size: 2.8rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.pos-suite { margin: 0.8rem 0 0; font-size: var(--t-base); font-weight: 500; line-height: 1.45; }
+.app .rank-hero .label { font-family: inherit; font-size: var(--t-base); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.app .rank-evolution, .app .historique-table, .app .historique summary { font-size: var(--t-base); color: var(--ink); }
+.app .historique-table th { color: var(--ink); }
+.app .gg-tuile dt { font-size: var(--t-base); color: var(--ink); }
+.app .gg-tuile .gg-ecart { font-size: var(--t-sm); }
+.app .grid-keyword { font-family: var(--font-barlow-condensed), sans-serif; font-size: var(--t-lg); font-weight: 700; line-height: 1.15; color: var(--ink); }
+.app .geo-legend { flex-wrap: wrap; gap: 0.4rem 1.1rem; font-size: var(--t-base); font-weight: 500; color: var(--ink); }
+.app .legend-dot { width: 12px; height: 12px; }
+.app .geo-hint { margin-top: 0.7rem; font-size: var(--t-base); font-weight: 500; color: var(--ink); text-wrap: pretty; }
+.app .settings-row .row-title { font-size: 1.15rem; }
+.app .settings-row .link-btn { font-size: var(--t-base); }
+.motcle-plus { padding-top: 0.9rem; border-top: 1px solid var(--line); }
+.motcle-plus p { margin: 0; font-weight: 500; color: var(--ink); }
+.motcle-plus .btn { width: 100%; box-sizing: border-box; text-decoration: none; }
+
+.app .review-item { flex-direction: column; align-items: stretch; gap: 0.3rem; padding: 1rem 0; }
+.app .review-item:first-child { padding-top: 0.2rem; }
+.app .review-item:last-child { padding-bottom: 0.2rem; }
+.app .review-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
+.avis-haut { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3rem 0.7rem; }
+.app .review-item .stars { font-size: 1.35rem; line-height: 1; }
+.avis-nom { font-size: 1.1rem; font-weight: 700; color: var(--ink); }
+.app .review-item .excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: var(--t-base); font-weight: 500; line-height: 1.45; color: var(--ink); }
+
+.app .agenda-item, .app .clients-item { padding: 1rem 1.1rem; border-radius: var(--r-lg); background: var(--paper-raised); }
+.app .agenda-item--traite { opacity: 1; }
+.app .agenda-jour { margin: 0; font-family: var(--font-barlow-condensed), sans-serif; font-size: var(--t-lg); font-weight: 700; line-height: 1.15; text-transform: none; }
+.app .agenda-jour::first-letter { text-transform: uppercase; }
+.app .agenda-heure { font-family: var(--font-barlow-condensed), sans-serif; font-size: var(--t-lg); font-weight: 700; color: var(--accent); }
+.app .agenda-nom, .app .clients-nom { font-size: 1.1rem; font-weight: 600; }
+.app .agenda-tel, .app .clients-tel { font-family: inherit; font-size: 1.1rem; font-weight: 600; }
+.app .agenda-details, .app .clients-histo, .app .clients-message, .app .clients-desabonne, .app .agenda-statut { font-size: var(--t-base); font-weight: 500; color: var(--ink); }
+.app .agenda-btn, .app .clients-btn { border-radius: var(--r-full); font-family: var(--font-barlow-condensed), sans-serif; font-size: 1.2rem; font-weight: 600; }
+.app .agenda-btn { color: var(--ink); }
+.app .agenda-btn--ok { color: var(--accent-ink); }
+.app .agenda-item--traite .agenda-jour { font-size: 1.1rem; }
+.app .agenda-ajout { margin: 0; }
+.app .agenda-ajout summary { font-size: 1.1rem; }
+.app .avis-etapes { font-weight: 500; color: var(--ink); }
+.app .avis-etapes + .as-aide { margin-top: 0.8rem; }
+.agenda-jour + .pb-message { margin-top: 0.2rem; }
+.app .qr-visual { width: 200px; height: auto; }
+.app .qr-card .qr-label { font-size: 1.2rem; }
+
 /* --- Publications ---------------------------------------------------------- */
 .pb-icone { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: rgb(0 0 0 / 0.24); }
 .pb-icone svg { width: 1.6rem; height: 1.6rem; stroke: currentColor; fill: none; stroke-width: 2; }
 .pb-titre { margin: 0.9rem 0 0; font-family: var(--font-barlow-condensed), sans-serif; font-weight: 700; font-size: 2.1rem; line-height: 1.08; text-wrap: balance; }
 .pb-texte { margin: 0.6rem 0 0; font-size: var(--t-md); font-weight: 500; line-height: 1.45; text-wrap: pretty; }
-.dg-tete .pb-bouton { width: 100%; box-sizing: border-box; margin-top: 1.2rem; background: #fff; color: #4c1d95; font-size: var(--t-base); text-decoration: none; }
+.dg-tete .pb-bouton { width: 100%; box-sizing: border-box; margin-top: 1.2rem; background: #fff; color: #4c1d95; text-decoration: none; }
 .dg-tete .pb-bouton:focus-visible { outline-color: #fff; }
 .pb-prix { margin: 0.7rem 0 0; font-size: var(--t-base); font-weight: 500; text-align: center; text-wrap: balance; }
 .pb-bientot { display: flex; gap: 0.9rem; margin-top: 1.2rem; padding: 1rem; border-radius: var(--r-lg); background: rgb(0 0 0 / 0.24); }

@@ -1,5 +1,7 @@
 import type { QrCode } from "@/lib/data";
+import Bandeau from "./Bandeau";
 import DemandeAvis from "./DemandeAvis";
+import { ClientsIcon } from "./icons";
 
 interface ClientsViewProps {
   qrCode: QrCode;
@@ -26,13 +28,22 @@ export default function ClientsView({ qrCode, profileId }: ClientsViewProps) {
   const pret = qrCode.place_id !== null;
 
   return (
-    <section className="view" aria-label="Votre QR code">
+    <section className="view" aria-label="Demander un avis">
+      <Bandeau
+        icone={<ClientsIcon />}
+        titre="Qui avez-vous servi&nbsp;?"
+        texte={
+          pret
+            ? "Écrivez vos clients du jour. Chacun reçoit la demande d'avis par SMS deux heures plus tard, entre 9\u00a0h et 19\u00a0h, jamais le dimanche."
+            : "Retrouvez d'abord votre fiche Google dans l'accueil. Vous demanderez ensuite leur avis à vos clients ici."
+        }
+      />
       {pret && profileId && <DemandeAvis profileId={profileId} />}
 
-      <div className="section-label">Votre QR code</div>
-      <div className="card qr-card">
-        {pret ? (
-          <>
+      {pret && (
+        <>
+          <div className="section-label">Votre QR code</div>
+          <div className="card qr-card">
             {/* Servi par /api/qr : la génération est côté serveur, l'encodeur
                 ne part donc pas dans le paquet du navigateur. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -48,25 +59,25 @@ export default function ClientsView({ qrCode, profileId }: ClientsViewProps) {
               Télécharger le QR code
             </a>
             <p className="qr-note">
-              Format vectoriel : il s&apos;agrandit sans perte, de la facture à
-              l&apos;autocollant sur la vitrine.
+              Il reste net à toutes les tailles, de la facture à l&apos;autocollant sur la vitrine.
             </p>
-          </>
-        ) : (
-          <div className="empty-state">
-            Retrouvez votre fiche Google dans l&apos;accueil pour obtenir votre QR code.
           </div>
-        )}
-      </div>
 
-      <div className="card qr-conseil">
-        <div className="qr-conseil-t">Comment l&apos;utiliser</div>
-        <p>
-          Présentez-le à <strong>tous</strong> vos clients, sans exception : sur la
-          facture, au comptoir, sur le véhicule. Un avis obtenu en triant les clients
-          selon leur satisfaction expose votre fiche à une suppression par Google.
-        </p>
-      </div>
+          <div className="card">
+            <h3 className="pb-sous-titre">Où le montrer</h3>
+            <ul className="pb-reseaux">
+              <li>Sur la facture</li>
+              <li>Au comptoir</li>
+              <li>Sur le véhicule</li>
+            </ul>
+            <p className="da-regle">
+              Montrez-le à <strong>tous</strong> vos clients, sans exception. Un avis obtenu en
+              triant les clients selon leur satisfaction expose votre fiche à une suppression par
+              Google.
+            </p>
+          </div>
+        </>
+      )}
     </section>
   );
 }

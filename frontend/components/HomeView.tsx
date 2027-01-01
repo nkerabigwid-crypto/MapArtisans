@@ -80,7 +80,12 @@ export default function HomeView({
         </div>
       )}
 
-      <DiagnosticCard key={profileId} profileId={profileId} etat={diagnostic} onDemanderAvis={onDemanderAvis} />
+      <DiagnosticCard
+        key={profileId}
+        profileId={profileId}
+        etat={diagnostic}
+        onDemanderAvis={onDemanderAvis}
+      />
 
       {googleConnecte && <ChiffresGoogle profileId={profileId} />}
 
@@ -103,15 +108,15 @@ export default function HomeView({
       )}
 
       {actuel && dernier && (
-        <div className="card rank-hero">
-          <div className="num">
+        <div className="dg-tete">
+          <p className="pos-nombre">
             {dernier.visibles} secteur{dernier.visibles > 1 ? "s" : ""} sur {dernier.total}
-          </div>
-          <div className="label">
-            où vous êtes parmi les 3 premiers
-            {dernier.meilleure !== null && ` · meilleure place : ${ordinalFr(dernier.meilleure)}`}
-          </div>
-          <p className="rank-evolution">{evolution(actuel.historique)}</p>
+          </p>
+          <p className="pb-texte">
+            où vous êtes parmi les 3 premiers pour «&nbsp;{actuel.motCle}&nbsp;».
+            {dernier.meilleure !== null && ` Meilleure place\u00a0: ${ordinalFr(dernier.meilleure)}.`}
+          </p>
+          <p className="pos-suite">{evolution(actuel.historique)}</p>
         </div>
       )}
 
@@ -154,11 +159,7 @@ export default function HomeView({
 
       {visibiliteIa && <VisibiliteIaCard etat={visibiliteIa} />}
 
-      <MotsCles
-        profileId={profileId}
-        motsCles={suivi.map((s) => s.motCle)}
-        max={motsClesMax}
-      />
+      <MotsCles profileId={profileId} motsCles={suivi.map((s) => s.motCle)} max={motsClesMax} />
     </section>
   );
 }

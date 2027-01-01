@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { PLANS, type Post } from "@/lib/data";
+import type { Post } from "@/lib/data";
 import { lienWhatsApp } from "@/lib/partage";
-import { PhoneIcon, PostsIcon } from "./icons";
+import { Etapes, OffreProfessionnel } from "./Bandeau";
+import { PostsIcon } from "./icons";
 
 interface PostsViewProps {
   profileId: string | null;
@@ -16,19 +17,31 @@ interface PostsViewProps {
 }
 
 const SUJETS = [
-  { tag: "intervention", libelle: "Une intervention récente", aide: "Quoi, et dans quelle commune ?" },
-  { tag: "conseil", libelle: "Un conseil d'entretien", aide: "Sur quoi ? (facultatif)" },
-  { tag: "saison", libelle: "Un rappel de saison", aide: "Lequel ? (facultatif)" },
-  { tag: "urgence", libelle: "Votre disponibilité en urgence", aide: "Quand êtes-vous joignable ?" },
-  { tag: "zone", libelle: "Les communes où vous travaillez", aide: "Lesquelles ?" },
+  {
+    tag: "intervention",
+    libelle: "Une intervention récente",
+    aide: "Quoi, et dans quelle commune\u00a0?",
+  },
+  { tag: "conseil", libelle: "Un conseil d'entretien", aide: "Sur quoi\u00a0? (facultatif)" },
+  { tag: "saison", libelle: "Un rappel de saison", aide: "Lequel\u00a0? (facultatif)" },
+  {
+    tag: "urgence",
+    libelle: "Votre disponibilité en urgence",
+    aide: "Quand êtes-vous joignable\u00a0?",
+  },
+  { tag: "zone", libelle: "Les communes où vous travaillez", aide: "Lesquelles\u00a0?" },
 ];
-
-const PRIX = PLANS.find((p) => p.id === "professionnel")!.amount;
 
 const ETAPES = [
   { titre: "Nous l'écrivons", texte: "Un conseil, un rappel de saison, une intervention récente." },
-  { titre: "Vous dites OK", texte: "Vous la relisez par e-mail ou WhatsApp. Sans votre accord, rien ne part." },
-  { titre: "Nous la mettons en ligne", texte: "Sur votre fiche Google, votre page Facebook et votre compte Instagram." },
+  {
+    titre: "Vous dites OK",
+    texte: "Vous la relisez par e-mail ou WhatsApp. Sans votre accord, rien ne part.",
+  },
+  {
+    titre: "Nous la mettons en ligne",
+    texte: "Sur votre fiche Google, votre page Facebook et votre compte Instagram.",
+  },
 ];
 
 /** Sujets qui affirment un fait : sans lui, le texte serait inventé. */
@@ -114,32 +127,11 @@ export default function PostsView({ profileId, posts, nom, incluses }: PostsView
   if (!incluses) {
     return (
       <section className="view" aria-label="Publications">
-        <div className="dg-tete">
-          <span className="pb-icone" aria-hidden="true">
-            <PostsIcon />
-          </span>
-          <h2 className="pb-titre">Une publication par semaine, sans l&apos;écrire</h2>
-          <p className="pb-texte">
-            Vos clients voient une entreprise active, sur Google, Facebook et Instagram.
-          </p>
-          <a className="btn pb-bouton" href="/abonnement">
-            Voir la formule Professionnel
-          </a>
-          <p className="pb-prix">{PRIX} CHF par mois. Vous arrêtez quand vous voulez.</p>
-          {/* Sous le prix, et non au-dessus : 149 CHF ne l'achètent pas encore. */}
-          <div className="pb-bientot">
-            <span className="pb-icone" aria-hidden="true">
-              <PhoneIcon />
-            </span>
-            <div>
-              <p className="pb-etiquette">Bientôt</p>
-              <h3>Un assistant répond à votre téléphone</h3>
-              <p>
-                Vous êtes en plein travail ? Il répond, note le rendez-vous et vous alerte par SMS.
-              </p>
-            </div>
-          </div>
-        </div>
+        <OffreProfessionnel
+          icone={<PostsIcon />}
+          titre="Une publication par semaine, sans l'écrire"
+          texte="Vos clients voient une entreprise active, sur Google, Facebook et Instagram."
+        />
 
         <figure className="card pb-exemple">
           <figcaption className="dg-mot">Exemple</figcaption>
@@ -150,8 +142,8 @@ export default function PostsView({ profileId, posts, nom, incluses }: PostsView
             <b>{nom}</b>
           </div>
           <p className="pb-message">
-            Besoin d&apos;un rendez-vous cette semaine ? Un appel ou un message suffit, nous vous
-            répondons.
+            Besoin d&apos;un rendez-vous cette semaine&nbsp;? Un appel ou un message suffit, nous
+            vous répondons.
           </p>
           <ul className="pb-reseaux" aria-label="Mise en ligne sur">
             <li>Google</li>
@@ -160,22 +152,7 @@ export default function PostsView({ profileId, posts, nom, incluses }: PostsView
           </ul>
         </figure>
 
-        <div className="card">
-          <h3 className="pb-sous-titre">Comment ça se passe</h3>
-          <ol className="pb-etapes">
-            {ETAPES.map((e, i) => (
-              <li key={e.titre}>
-                <span className="pg-numero" aria-hidden="true">
-                  {i + 1}
-                </span>
-                <div>
-                  <h4>{e.titre}</h4>
-                  <p>{e.texte}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <Etapes etapes={ETAPES} />
       </section>
     );
   }
@@ -199,7 +176,7 @@ export default function PostsView({ profileId, posts, nom, incluses }: PostsView
       <div className="section-label">Nouvelle publication</div>
       <form className="card da-form" onSubmit={creer}>
         <label className="field-label" htmlFor="post-sujet">
-          De quoi parler ?
+          De quoi parler&nbsp;?
         </label>
         <select
           id="post-sujet"

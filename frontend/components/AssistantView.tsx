@@ -114,7 +114,7 @@ export default function AssistantView({
       <section className="view" aria-label="Assistant">
         <div className="section-label">Votre assistant</div>
         <div className="card">
-          <p className="da-lede" role="status">
+          <p className="as-aide" role="status">
             {erreur ?? "Chargement…"}
           </p>
         </div>

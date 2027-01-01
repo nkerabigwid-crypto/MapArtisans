@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import type { GoogleProfile, Review, ReviewStatus } from "@/lib/data";
+import Bandeau, { Etapes } from "./Bandeau";
+import { StarIcon } from "./icons";
 
 interface ReviewsViewProps {
   reviews: Review[];
@@ -23,6 +25,59 @@ export const ETAT_AVIS: Record<ReviewStatus, { texte: string; ton: string }> = {
   published: { texte: "Répondu", ton: "good" },
   no_reply: { texte: "Sans réponse", ton: "" },
 };
+
+const ETAPES = [
+  { titre: "Un client laisse un avis", texte: "Nous le lisons sur votre fiche Google." },
+  { titre: "Nous écrivons la réponse", texte: "Vous la recevez par e-mail." },
+  {
+    titre: "Vous dites OK",
+    texte: "Nous la publions sur Google. Sans votre accord, rien ne part.",
+  },
+];
+
+const pluriel = (n: number, un: string, des: string) => (n === 1 ? un : `${n} ${des}`);
+
+/** Ce que l'artisan doit savoir en ouvrant l'écran, le plus pressé d'abord. */
+function resume(reviews: Review[], geres: boolean): { titre: string; texte: string } {
+  const nombre = (s: ReviewStatus) => reviews.filter((r) => r.status === s).length;
+  const suite = geres
+    ? "Au prochain avis, nous écrivons la réponse et vous dites OK."
+    : "Un nouvel avis\u00a0? Collez-le plus bas, la réponse s'écrit toute seule.";
+  if (reviews.length === 0)
+    return {
+      titre: "Une réponse à chaque avis",
+      texte: geres
+        ? "Vos avis arrivent ici tout seuls. Vous dites OK, la réponse part."
+        : "Collez un avis\u00a0: la réponse s'écrit toute seule, et vous la relisez.",
+    };
+  if (nombre("needs_review") > 0)
+    return {
+      titre: pluriel(
+        nombre("needs_review"),
+        "Une réponse attend votre OK",
+        "réponses attendent votre OK",
+      ),
+      texte: "Ouvrez l'avis, relisez notre réponse, dites OK.",
+    };
+  if (nombre("no_reply") > 0)
+    return {
+      titre: pluriel(nombre("no_reply"), "Un avis sans réponse", "avis sans réponse"),
+      texte: "Ouvrez-le\u00a0: nous écrivons la réponse, vous la relisez.",
+    };
+  if (nombre("approved") > 0)
+    return {
+      titre: pluriel(
+        nombre("approved"),
+        "Une réponse bientôt en ligne",
+        "réponses bientôt en ligne",
+      ),
+      texte: suite,
+    };
+  return {
+    titre: pluriel(reviews.length, "Votre avis a sa réponse", "avis, tous ont une réponse"),
+    texte: suite,
+  };
+}
 
 const etoiles = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
 
@@ -65,6 +120,17 @@ export default function ReviewsView({
 
   return (
     <section className="view" aria-label="Avis">
+      <Bandeau icone={<StarIcon />} {...resume(reviews, geres)}>
+        {aValider.length > 0 && (
+          <button
+            type="button"
+            className="btn pb-bouton"
+            onClick={() => onOpenReview(aValider[0].id)}
+          >
+            Relire {aValider.length > 1 ? "la première" : "la réponse"}
+          </button>
+        )}
+      </Bandeau>
       {google.google_coupe && (
         <div className="card as-annonce">
           <p>Google ne nous laisse plus lire vos avis. Reconnectez votre compte pour reprendre.</p>
@@ -104,15 +170,16 @@ export default function ReviewsView({
                   className="review-item"
                   onClick={() => onOpenReview(r.id)}
                 >
-                  <div className="meta">
+                  <span className="avis-haut">
                     <span className="stars" role="img" aria-label={`${r.rating} étoiles sur 5`}>
                       {etoiles(r.rating)}
                     </span>
-                    <span className="excerpt">{r.comment || r.reviewer_name}</span>
-                  </div>
-                  <span className={`badge ${ETAT_AVIS[r.status].ton}`}>
-                    {ETAT_AVIS[r.status].texte}
+                    <span className={`badge ${ETAT_AVIS[r.status].ton}`}>
+                      {ETAT_AVIS[r.status].texte}
+                    </span>
                   </span>
+                  <span className="avis-nom">{r.reviewer_name || "Client Google"}</span>
+                  {r.comment && <span className="excerpt">{r.comment}</span>}
                 </button>
               ))
             )}
@@ -134,11 +201,11 @@ export default function ReviewsView({
             >
               <p className="as-aide">
                 {geres
-                  ? "Nous lisons vos avis pour vous. Un avis vous presse ? Collez-le ici."
+                  ? "Nous lisons vos avis pour vous. Un avis vous presse\u00a0? Collez-le ici."
                   : "Copiez l'avis depuis Google et collez-le ici : la réponse s'écrit toute seule."}
               </p>
               <label className="field-label" htmlFor="avis-note">
-                Combien d&apos;étoiles ?
+                Combien d&apos;étoiles&nbsp;?
               </label>
               <select id="avis-note" name="note" className="field-control" required defaultValue="">
                 <option value="" disabled>
@@ -187,52 +254,56 @@ export default function ReviewsView({
         </>
       )}
 
-      <div className="section-label">Nous confier vos avis</div>
-      <div className="card">
-        {!geres && googleDisponible ? (
-          <div className="as-annonce">
-            <p>
-              Connectez le compte Google qui gère votre fiche : vos avis arrivent ici tout seuls,
-              vous dites OK à la réponse et elle part sur Google.
-            </p>
-            <a className="btn" href="/api/auth/google">
-              Connecter
-            </a>
+      {geres ? (
+        <Etapes etapes={ETAPES} />
+      ) : (
+        <>
+          <div className="section-label">Nous confier vos avis</div>
+          <div className="card">
+            {googleDisponible ? (
+              <div className="as-annonce">
+                <p>
+                  Connectez le compte Google qui gère votre fiche : vos avis arrivent ici tout
+                  seuls, vous dites OK à la réponse et elle part sur Google.
+                </p>
+                <a className="btn" href="/api/auth/google">
+                  Connecter
+                </a>
+              </div>
+            ) : (
+              <>
+                <p className="as-aide">
+                  Ajoutez-nous comme gestionnaire de votre fiche : nous lisons vos avis, vous
+                  recevez la réponse par e-mail, vous dites OK et nous la publions.
+                </p>
+                <ol className="avis-etapes">
+                  <li>Cherchez le nom de votre entreprise sur Google, avec votre compte Google.</li>
+                  <li>
+                    Ouvrez les trois points, puis « Paramètres de la fiche » et « Utilisateurs et
+                    accès ».
+                  </li>
+                  <li>
+                    {emailGestion ? (
+                      <>
+                        Ajoutez <strong>{emailGestion}</strong> avec le rôle « Gestionnaire ».
+                      </>
+                    ) : (
+                      <>
+                        Écrivez-nous : nous vous donnons l&apos;adresse à ajouter, rôle «
+                        Gestionnaire ».
+                      </>
+                    )}
+                  </li>
+                </ol>
+                <p className="as-aide">
+                  Vous restez propriétaire. Votre mot de passe reste chez vous, et vous nous retirez
+                  quand vous voulez.
+                </p>
+              </>
+            )}
           </div>
-        ) : geres ? (
-          <p className="as-aide">
-            C&apos;est en place. À chaque nouvel avis, vous recevez notre réponse par e-mail. Vous
-            dites OK, nous la publions.
-          </p>
-        ) : (
-          <>
-            <p className="as-aide">
-              Ajoutez-nous comme gestionnaire de votre fiche : nous lisons vos avis, vous recevez
-              la réponse par e-mail, vous dites OK et nous la publions.
-            </p>
-            <ol className="avis-etapes">
-              <li>Cherchez le nom de votre entreprise sur Google, avec votre compte Google.</li>
-              <li>
-                Ouvrez les trois points, puis « Paramètres de la fiche » et « Utilisateurs et
-                accès ».
-              </li>
-              <li>
-                {emailGestion ? (
-                  <>
-                    Ajoutez <strong>{emailGestion}</strong> avec le rôle « Gestionnaire ».
-                  </>
-                ) : (
-                  <>Écrivez-nous : nous vous donnons l&apos;adresse à ajouter, rôle « Gestionnaire ».</>
-                )}
-              </li>
-            </ol>
-            <p className="as-aide">
-              Vous restez propriétaire. Votre mot de passe reste chez vous, et vous nous retirez
-              quand vous voulez.
-            </p>
-          </>
-        )}
-      </div>
+        </>
+      )}
     </section>
   );
 }
