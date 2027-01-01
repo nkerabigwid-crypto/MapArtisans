@@ -1388,15 +1388,16 @@ dl.stat-row { margin: 0; }
   padding: 5rem 1.5rem 4rem; text-align: center;
 }
 .lp-dots { color: var(--line-strong); opacity: 0.5; }
-/* Les mots que tapent les clients, sous le grand titre, en mouvement de droite à
-   gauche comme les métiers (Déo, 01.01.2027). D'un bord à l'autre, fondus aux
+/* Les mots que tapent les clients, au-dessus du bouton d'essai, en mouvement de
+   droite à gauche comme les métiers (Déo, 01.01.2027). D'un bord à l'autre, fondus aux
    deux bouts : un mot coupé net aurait l'air d'un défaut. */
 .lp-mots {
   position: relative; margin: 0 -1.5rem 1.2rem;
   mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
 }
-/* Blanc sur mauve (Déo, 01.01.2027). `--bouton` : le mauve reste le même la nuit. */
-.lp-mots .lp-label { margin: 0; white-space: nowrap; background: var(--bouton); color: var(--bouton-ink); }
+/* Noir sur clair, blanc sur sombre. En mauve, les mots se confondaient avec le
+   bouton d'essai, juste en dessous. */
+.lp-mots .lp-label { margin: 0; white-space: nowrap; background: var(--ink); color: var(--paper); }
 /* Animations coupées dans les réglages du téléphone : les quatre mots, sans bouger. */
 @media (prefers-reduced-motion: reduce) {
   .lp-mots { justify-content: center; mask-image: none; }

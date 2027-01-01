@@ -134,6 +134,13 @@ export default function LandingPage() {
           </h1>
         </BlurFade>
         <BlurFade delay={0.12} inView>
+          <p className="lp-sub">
+            Le <strong>référencement local</strong>, ou <strong>SEO local</strong>, pour tous les
+            métiers qui dépendent de leur place sur <strong>Google&nbsp;Maps</strong>. Récoltez vos
+            avis et suivez votre position chaque semaine, pendant que vous travaillez.
+          </p>
+        </BlurFade>
+        <BlurFade delay={0.2} inView>
           {/* Le bandeau répète les mots pour tourner sans fin : un lecteur d'écran
               lit la liste, une seule fois. */}
           <ul className="sr-only">
@@ -148,13 +155,6 @@ export default function LandingPage() {
               </span>
             ))}
           </Marquee>
-        </BlurFade>
-        <BlurFade delay={0.2} inView>
-          <p className="lp-sub">
-            Le <strong>référencement local</strong>, ou <strong>SEO local</strong>, pour tous les
-            métiers qui dépendent de leur place sur <strong>Google&nbsp;Maps</strong>. Récoltez vos
-            avis et suivez votre position chaque semaine, pendant que vous travaillez.
-          </p>
         </BlurFade>
         <BlurFade delay={0.28} inView>
           <div className="lp-cta-row">
