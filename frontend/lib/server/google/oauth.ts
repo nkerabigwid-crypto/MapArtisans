@@ -82,10 +82,21 @@ export function googleConfigure(env: NodeJS.ProcessEnv = process.env): boolean {
  * échoue au retour — le client conclut que c'est lui qui s'y est mal pris.
  *
  * Il n'existe aucun moyen de lire cette acceptation ; elle arrive par e-mail.
- * D'où une variable à poser à la main ce jour-là : GOOGLE_ACCES_ACCORDE=1.
+ * D'où une variable posée à la main. L'accès est accordé depuis le 31.12.2026,
+ * mais Google refuse encore tout compte hors de sa liste d'essai : elle vaut
+ * d'abord les adresses des comptes qui essaient, séparées par des virgules, puis
+ * « 1 » (tout le monde) quand l'écran de consentement aura été validé.
  */
-export function googleOuvert(env: NodeJS.ProcessEnv = process.env): boolean {
-  return googleConfigure(env) && env.GOOGLE_ACCES_ACCORDE === "1";
+export function googleOuvert(
+  email: string | null | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const ouverture = (env.GOOGLE_ACCES_ACCORDE ?? "").trim().toLowerCase();
+  if (!googleConfigure(env) || !ouverture) return false;
+  return (
+    ouverture === "1" ||
+    (Boolean(email) && ouverture.split(/[\s,]+/).includes(email!.toLowerCase()))
+  );
 }
 
 export function construireUrlAutorisation(input: {

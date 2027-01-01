@@ -13,6 +13,7 @@ import { resolveSmsSender } from "@/lib/server/sms/twilio";
 import { annoncerArrets } from "@/lib/server/paiement/arret";
 import { envoyerAvisDus } from "@/lib/server/sms/avisAutomatique";
 import { preparerPublicationsHebdo } from "@/lib/server/publications/hebdo";
+import { lireAvisDus, publierEnAttente } from "@/lib/server/google/lecture";
 import { enqueuePendingReviews } from "@/lib/server/queue/reviewQueue";
 import { enqueueWeeklyReports } from "@/lib/server/queue/reportQueue";
 import { enqueueDueVideoPosts } from "@/lib/server/queue/videoQueue";
@@ -138,6 +139,18 @@ async function tick() {
   enCours = true;
   try {
     const repo = getRepo();
+
+    // Avant la mise en file : un avis lu maintenant a sa réponse dans la foulée.
+    try {
+      const { lues, echecs } = await lireAvisDus(repo);
+      if (lues + echecs > 0) {
+        console.log(`[planificateur] avis Google : ${lues} fiches lues, ${echecs} en échec`);
+      }
+      const publiees = await publierEnAttente(repo);
+      if (publiees > 0) console.log(`[planificateur] ${publiees} réponses acceptées publiées`);
+    } catch (erreur) {
+      console.error("[planificateur] lecture Google en échec :", erreur);
+    }
 
     const avis = await enqueuePendingReviews(repo);
     if (avis > 0) console.log(`[planificateur] ${avis} avis mis en file`);

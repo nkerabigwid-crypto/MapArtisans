@@ -20,8 +20,9 @@ import type {
   WeeklyStatsRecord,
   PreparationFiche,
 } from "./repo";
-import { PREFIXE_AVIS_SAISI, normalizeEmail } from "./repo";
+import { AVIS_RECENTS_MS, PREFIXE_AVIS_SAISI, normalizeEmail } from "./repo";
 import { genererWidgetKey } from "./assistant/access";
+import type { ChampsAvis } from "./google/avis";
 import { idSansAcces } from "./google/identifiant";
 import { PLANS, lirePeriode, prixParMoisCentimes } from "@/lib/data";
 import { DELAI_IMPAYE_JOURS } from "./essai";
@@ -206,6 +207,10 @@ function versFiche(r: any): GoogleProfileRecord {
     longitude: r.longitude == null ? null : Number(r.longitude),
     avisAutomatique: r.auto_review_request ?? true,
     gestionnaireDepuis: r.gestionnaire_depuis ?? null,
+    googleConnecteLe: r.google_connecte_le ?? null,
+    googleAvisLusLe: r.google_avis_lus_le ?? null,
+    googleCoupeLe: r.google_coupe_le ?? null,
+    creeLe: r.created_at ?? null,
   } as GoogleProfileRecord;
 }
 
@@ -265,6 +270,9 @@ function versAvis(r: any): ReviewRecord {
     demandeLe: r.demande_le ?? null,
     accordLe: r.accord_le ?? null,
     refusLe: r.refus_le ?? null,
+    avisLe: r.review_date ?? null,
+    envoyeeLe: r.envoyee_le ?? null,
+    refuseeGoogleLe: r.refusee_google ?? null,
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -440,7 +448,8 @@ export const pgRepo: Repo = {
 
   async listReviewsForProfile(profileId, limite = 50) {
     const r = await q(
-      "SELECT * FROM reviews WHERE google_profile_id = $1 ORDER BY created_at DESC LIMIT $2",
+      `SELECT * FROM reviews WHERE google_profile_id = $1
+        ORDER BY COALESCE(review_date, created_at) DESC LIMIT $2`,
       [profileId, limite],
     );
     return r.map(versAvis);
@@ -479,7 +488,7 @@ export const pgRepo: Repo = {
     const r = await q(
       accord
         ? `UPDATE reviews SET ai_reply_draft = COALESCE($2::text, ai_reply_draft),
-                              accord_le = now(), refus_le = NULL
+                              accord_le = now(), refus_le = NULL, refusee_google = NULL
             WHERE id = $1 AND accord_le IS NULL AND status <> 'approved' RETURNING id`
         : `UPDATE reviews SET refus_le = now()
             WHERE id = $1 AND accord_le IS NULL AND status <> 'approved' RETURNING id`,
@@ -491,7 +500,7 @@ export const pgRepo: Repo = {
   async listerAvisSuivis(limite = 200) {
     const r = await q(
       `SELECT * FROM reviews
-        WHERE status <> 'approved' AND refus_le IS NULL
+        WHERE status <> 'approved' AND refus_le IS NULL AND envoyee_le IS NULL
           AND (demande_le IS NOT NULL OR accord_le IS NOT NULL)
         ORDER BY accord_le NULLS LAST, demande_le LIMIT $1`,
       [limite],
@@ -506,6 +515,181 @@ export const pgRepo: Repo = {
                 THEN COALESCE(gestionnaire_depuis, now()) END
         WHERE id = $1`,
       [profileId, actif],
+    );
+  },
+
+  async relierFicheGoogle({ profileId, compte, locationId, refreshTokenEnc }) {
+    // Un établissement déjà relié reste à celui qui l'a relié : le reprendre
+    // donnerait au second ses clients, ses rendez-vous et son historique.
+    //
+    // Le jeton d'une heure n'est pas gardé : on en redemande un à chaque besoin.
+    const r = await q(
+      `UPDATE google_profiles
+          SET google_location_id = $2, google_compte = $3, google_refresh_token = $4,
+              google_access_token = NULL, google_coupe_le = NULL,
+              google_connecte_le = COALESCE(google_connecte_le, now()),
+              google_lecture_due_le = NULL
+        WHERE id = $1
+          AND NOT EXISTS (SELECT 1 FROM google_profiles
+                           WHERE google_location_id = $2 AND id <> $1)
+        RETURNING id`,
+      [profileId, locationId, compte, refreshTokenEnc],
+    );
+    return r.length > 0;
+  },
+
+  async delierFicheGoogle(profileId) {
+    // L'accès d'abord : c'est lui qui ne doit plus exister si la suite échoue.
+    await q(
+      `UPDATE google_profiles
+          SET google_compte = NULL, google_refresh_token = NULL, google_access_token = NULL,
+              google_connecte_le = NULL, google_lecture_due_le = NULL,
+              google_avis_lus_le = NULL, google_coupe_le = NULL
+        WHERE id = $1`,
+      [profileId],
+    );
+    // L'établissement redevient libre : vendu, son nouveau patron doit pouvoir le relier.
+    await q(
+      `UPDATE google_profiles g SET google_location_id = $2 || g.company_id
+        WHERE g.id = $1 AND NOT EXISTS (SELECT 1 FROM google_profiles
+                                         WHERE google_location_id = $2 || g.company_id)`,
+      [profileId, idSansAcces("")],
+    );
+    await q("DELETE FROM reviews WHERE google_profile_id = $1 AND google_review_id LIKE 'accounts/%'", [
+      profileId,
+    ]);
+  },
+
+  async getConnexionGoogle(profileId) {
+    const r = await q<{
+      google_compte: string | null;
+      google_location_id: string;
+      google_refresh_token: string | null;
+      google_coupe_le: Date | null;
+    }>(
+      `SELECT google_compte, google_location_id, google_refresh_token, google_coupe_le
+         FROM google_profiles WHERE id = $1`,
+      [profileId],
+    );
+    return r[0]
+      ? {
+          compte: r[0].google_compte,
+          locationId: r[0].google_location_id,
+          refreshTokenEnc: r[0].google_refresh_token,
+          coupeLe: r[0].google_coupe_le,
+        }
+      : null;
+  },
+
+  async noterAccesCoupe(profileId) {
+    await q(
+      "UPDATE google_profiles SET google_coupe_le = COALESCE(google_coupe_le, now()) WHERE id = $1",
+      [profileId],
+    );
+  },
+
+  async reserverLecturesGoogle(prochaine, limite) {
+    const r = await q<{ id: string }>(
+      `UPDATE google_profiles SET google_lecture_due_le = $1
+        WHERE id IN (
+          SELECT id FROM google_profiles
+           WHERE google_compte IS NOT NULL AND google_coupe_le IS NULL
+             AND (google_lecture_due_le IS NULL OR google_lecture_due_le <= now())
+           ORDER BY google_lecture_due_le NULLS FIRST LIMIT $2 FOR UPDATE SKIP LOCKED)
+        RETURNING id`,
+      [prochaine, limite],
+    );
+    return r.map((x) => x.id);
+  },
+
+  async enregistrerLecture(profileId, { nouveaux, changes, disparus }, vus) {
+    const ligne = (a: ChampsAvis & { id?: string }) => ({
+      id: a.id ?? null,
+      google_review_id: a.googleReviewId,
+      reviewer_name: a.reviewerName,
+      rating: a.rating,
+      comment: a.comment,
+      ai_reply_draft: a.aiReplyDraft,
+      reply_text: a.replyText,
+      status: a.status,
+      review_date: a.avisLe,
+      demande_le: a.demandeLe,
+      accord_le: a.accordLe,
+      refus_le: a.refusLe,
+      envoyee_le: a.envoyeeLe,
+      refusee_google: a.refuseeGoogleLe,
+    });
+    // Une requête pour tous, quel que soit le nombre d'avis.
+    const lignes = (v: ChampsAvis[]) => JSON.stringify(v.map(ligne));
+    if (changes.length > 0) {
+      await q(
+        `UPDATE reviews r
+            SET google_review_id = x.google_review_id, reviewer_name = x.reviewer_name,
+                rating = x.rating, comment = x.comment, ai_reply_draft = x.ai_reply_draft,
+                reply_text = x.reply_text, status = x.status, review_date = x.review_date,
+                demande_le = x.demande_le, accord_le = x.accord_le, refus_le = x.refus_le,
+                envoyee_le = x.envoyee_le, refusee_google = x.refusee_google
+           FROM jsonb_populate_recordset(NULL::reviews, $2::jsonb) x
+          WHERE r.id = x.id AND r.google_profile_id = $1`,
+        [profileId, lignes(changes)],
+      );
+    }
+    if (nouveaux.length > 0) {
+      await q(
+        `INSERT INTO reviews
+           (google_profile_id, google_review_id, reviewer_name, rating, comment, ai_reply_draft,
+            reply_text, status, review_date, demande_le, accord_le, refus_le, envoyee_le, refusee_google)
+         SELECT $1::uuid, google_review_id, reviewer_name, rating, comment, ai_reply_draft,
+                reply_text, status, review_date, demande_le, accord_le, refus_le, envoyee_le, refusee_google
+           FROM jsonb_populate_recordset(NULL::reviews, $2::jsonb)
+         ON CONFLICT (google_review_id) DO NOTHING`,
+        [profileId, lignes(nouveaux)],
+      );
+    }
+    if (disparus.length > 0) {
+      await q("DELETE FROM reviews WHERE google_profile_id = $1 AND id = ANY($2::uuid[])", [
+        profileId,
+        disparus,
+      ]);
+    }
+    await q(
+      "UPDATE reviews SET lu_le = now() WHERE google_profile_id = $1 AND google_review_id = ANY($2::text[])",
+      [profileId, vus],
+    );
+    await q("UPDATE google_profiles SET google_avis_lus_le = now() WHERE id = $1", [profileId]);
+  },
+
+  async effacerAvisNonRelus(avant) {
+    const r = await q(
+      "DELETE FROM reviews WHERE google_review_id LIKE 'accounts/%' AND lu_le < $1 RETURNING id",
+      [avant],
+    );
+    return r.length;
+  },
+
+  async listerReponsesAEnvoyer(limite) {
+    const r = await q(
+      `SELECT r.* FROM reviews r JOIN google_profiles gp ON gp.id = r.google_profile_id
+        WHERE r.accord_le IS NOT NULL AND r.envoyee_le IS NULL AND r.status <> 'approved'
+          AND r.google_review_id LIKE 'accounts/%'
+          AND gp.google_compte IS NOT NULL AND gp.google_coupe_le IS NULL
+        ORDER BY r.accord_le LIMIT $1`,
+      [limite],
+    );
+    return r.map(versAvis);
+  },
+
+  async noterReponseEnvoyee(reviewId, etat) {
+    await q(
+      etat === "refusee"
+        ? `UPDATE reviews SET accord_le = NULL, envoyee_le = NULL, refusee_google = now()
+            WHERE id = $1`
+        : `UPDATE reviews
+              SET envoyee_le = now(), refusee_google = NULL,
+                  status     = CASE WHEN $2 THEN 'approved' ELSE status END,
+                  reply_text = CASE WHEN $2 THEN ai_reply_draft ELSE reply_text END
+            WHERE id = $1`,
+      etat === "refusee" ? [reviewId] : [reviewId, etat === "en_ligne"],
     );
   },
 
@@ -549,9 +733,14 @@ export const pgRepo: Repo = {
     // Un avis saisi à la main n'a pas d'identifiant Google : le traitement
     // automatique ne saurait pas où publier sa réponse.
     const r = await q(
-      `SELECT * FROM reviews WHERE google_profile_id = $1 AND status = 'pending'
-          AND google_review_id NOT LIKE $2 || '%' ORDER BY created_at`,
-      [profileId, PREFIXE_AVIS_SAISI],
+      `SELECT r.* FROM reviews r JOIN google_profiles gp ON gp.id = r.google_profile_id
+        WHERE r.google_profile_id = $1 AND r.status = 'pending'
+          AND r.google_review_id NOT LIKE $2 || '%'
+          AND r.demande_le IS NULL AND r.accord_le IS NULL AND r.refus_le IS NULL
+          AND (gp.google_connecte_le IS NULL OR r.review_date IS NULL
+               OR r.review_date >= gp.google_connecte_le - $3 * interval '1 millisecond')
+        ORDER BY r.created_at`,
+      [profileId, PREFIXE_AVIS_SAISI, AVIS_RECENTS_MS],
     );
     return r.map(versAvis);
   },
@@ -594,11 +783,6 @@ export const pgRepo: Repo = {
        WHERE id = $1 RETURNING id`,
       [reviewId, draft],
     );
-    if (r.length === 0) throw new Error(`Avis introuvable : ${reviewId}`);
-  },
-
-  async markReviewFailed(reviewId) {
-    const r = await q("UPDATE reviews SET status = 'failed' WHERE id = $1 RETURNING id", [reviewId]);
     if (r.length === 0) throw new Error(`Avis introuvable : ${reviewId}`);
   },
 
@@ -724,6 +908,33 @@ export const pgRepo: Repo = {
   async estDesabonne(phone) {
     const r = await q("SELECT 1 FROM sms_optouts WHERE phone = $1", [phone]);
     return r.length > 0;
+  },
+
+  async tachesFaites(profileId) {
+    const r = await q<{ tache: string; faite_le: Date }>(
+      "SELECT tache, faite_le FROM programme_taches WHERE google_profile_id = $1",
+      [profileId],
+    );
+    return r.map((x) => ({ tache: x.tache, faiteLe: x.faite_le }));
+  },
+
+  async cocherTache(profileId, tache, faite) {
+    await q(
+      faite
+        ? `INSERT INTO programme_taches (google_profile_id, tache) VALUES ($1, $2)
+           ON CONFLICT (google_profile_id, tache) DO NOTHING`
+        : "DELETE FROM programme_taches WHERE google_profile_id = $1 AND tache = $2",
+      [profileId, tache],
+    );
+  },
+
+  async compterDemandesAvis(profileId, depuis) {
+    const r = await q<{ n: string }>(
+      `SELECT count(*) AS n FROM review_requests
+        WHERE google_profile_id = $1 AND status = 'sent' AND COALESCE(sent_at, created_at) >= $2`,
+      [profileId, depuis],
+    );
+    return Number(r[0].n);
   },
 
   async dernierEnvoiAvis(profileId, phone) {
@@ -1715,7 +1926,9 @@ export const pgRepo: Repo = {
          COALESCE(rt.calls_generated, 0)      AS calls_generated,
          COALESCE(rt.directions_generated, 0) AS directions_generated,
          (SELECT count(*) FROM reviews r
-           WHERE r.google_profile_id = gp.id AND r.status = 'pending') AS pending_reviews,
+           WHERE r.google_profile_id = gp.id AND r.status = 'pending'
+             AND r.ai_reply_draft IS NOT NULL AND r.accord_le IS NULL AND r.refus_le IS NULL
+         ) AS pending_reviews,
          a.brand_name
        FROM google_profiles gp
        JOIN companies c ON c.id = gp.company_id

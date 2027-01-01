@@ -87,7 +87,11 @@ export function formesDuNom(nom: string, metier: string, ville: string): string[
       .replace(/\b(sarl|sa|sas|sasu|eurl|gmbh|ag)\b/g, " ")
       .replace(/\s+/g, " ")
       .trim();
-  const formes = [sansForme(nom), sansForme(nom.split(/[,|:(–—]| - /)[0])];
+  const entier = sansForme(nom);
+  // Une fiche s'appelle « ValTransfer Sion », et l'IA répond « ValTransfer ».
+  const mots = aplatir(ville).split(" ");
+  const sansVille = entier.split(" ").filter((m) => !mots.includes(m)).join(" ");
+  const formes = [entier, sansForme(nom.split(/[,|:(–—]| - /)[0]), sansVille];
   return [...new Set(formes)].filter((f) => f.length >= 4 && distinctif(f));
 }
 

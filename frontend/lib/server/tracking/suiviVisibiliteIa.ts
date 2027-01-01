@@ -1,6 +1,7 @@
 // PAS de `import "server-only"` : importé par workers/, voir queue/connection.ts.
 import type { Repo } from "@/lib/server/repo";
 import { PLANS, visibiliteIaIncluse, type EtatVisibiliteIa } from "@/lib/data";
+import type { MesureIa } from "@/lib/diagnostic";
 import { resolveTradeOrDefault } from "@/lib/trades";
 import { FUSEAU } from "@/lib/server/queue/planification";
 import { formesDuNom, interrogerIa, nettoyerSaisie, type PoserQuestion } from "./visibiliteIa";
@@ -97,8 +98,62 @@ export async function etatVisibiliteIa(
   entreprise: { planId?: string | null; tradeType: string },
   maintenant = new Date(),
 ): Promise<EtatVisibiliteIa | null> {
-  if (!visibiliteIaIncluse(entreprise.planId ?? "")) return null;
+  return visibiliteIaIncluse(entreprise.planId ?? "") ? lireMesures(repo, fiche, entreprise, maintenant) : null;
+}
 
+type FicheIa = { id: string; businessName: string; city: string | null };
+
+/** Pour le rapport : le total du dernier mois mesuré, ou ce qui manque pour l'avoir. */
+export async function mesurePourRapport(
+  repo: Repo,
+  fiche: FicheIa,
+  entreprise: { planId?: string | null; tradeType: string },
+  maintenant = new Date(),
+): Promise<MesureIa | null> {
+  const etat = await lireMesures(repo, fiche, entreprise, maintenant);
+  if (etat.mois[0]) return etat.mois[0];
+  if (etat.empechement) return null;
+  return visibiliteIaIncluse(entreprise.planId ?? "") ? "attendue" : "possible";
+}
+
+/**
+ * La première mesure d'une formule qui ne comprend pas ce suivi. Une seule par
+ * fiche : `permis` n'est consulté qu'au moment de payer la question.
+ */
+export async function mesurerUneFois(
+  repo: Repo,
+  fiche: FicheIa,
+  entreprise: { planId?: string | null; tradeType: string; country: string },
+  permis: () => Promise<boolean>,
+  deps: { poser?: PoserQuestion; maintenant?: Date } = {},
+): Promise<"fait" | "plafond" | "impossible"> {
+  const le = deps.maintenant ?? new Date();
+  const etat = await mesurePourRapport(repo, fiche, entreprise, le);
+  if (etat !== null && typeof etat === "object") return "fait";
+  if (etat !== "possible") return "impossible";
+  if (!(await permis())) return "plafond";
+
+  const ville = fiche.city!.trim();
+  const metier = await metierDeLaFiche(repo, fiche.id, entreprise.tradeType, ville);
+  const reponses = await interrogerIa(
+    { metier, ville, pays: entreprise.country, formes: formesDuNom(fiche.businessName, metier, ville) },
+    deps.poser,
+  );
+  await repo.enregistrerVisibiliteIa({
+    googleProfileId: fiche.id,
+    reponses: reponses.map((r) => ({ question: r.question, citee: r.cite })),
+    le,
+    prochaine: new Date(le.getTime() + ENTRE_DEUX_RELEVES_MS),
+  });
+  return "fait";
+}
+
+async function lireMesures(
+  repo: Repo,
+  fiche: FicheIa,
+  entreprise: { tradeType: string },
+  maintenant: Date,
+): Promise<EtatVisibiliteIa> {
   const ville = fiche.city?.trim() ?? "";
   const metier = ville ? await metierDeLaFiche(repo, fiche.id, entreprise.tradeType, ville) : "";
   const empechement = !ville

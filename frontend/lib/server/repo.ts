@@ -14,6 +14,7 @@ import { hashPassword } from "./password";
 import type { AgencyBrandingRecord } from "./branding";
 import { pgRepo } from "./pgRepo";
 import { DELAI_IMPAYE_JOURS, accesAutorise, type EtatAbonnement } from "./essai";
+import { deGoogle, type EtatReponse, type Fusion } from "./google/avis";
 import { idSansAcces } from "./google/identifiant";
 import { PLANS, prixParMoisCentimes, type Periode } from "@/lib/data";
 
@@ -395,6 +396,13 @@ export interface GoogleProfileRecord {
   avisAutomatique: boolean;
   /** Le client nous a ajoutés comme gestionnaire de sa fiche. `null` sinon. */
   gestionnaireDepuis?: Date | null;
+  /** Il a connecté son compte Google : nous lisons et publions par l'API. */
+  googleConnecteLe?: Date | null;
+  googleAvisLusLe?: Date | null;
+  /** Google nous refuse l'accès depuis cette date : à reconnecter. */
+  googleCoupeLe?: Date | null;
+  /** Jour de l'ajout de la fiche : le programme de corrections part de là. */
+  creeLe?: Date | null;
 }
 
 /** Ce qu'il faut pour composer le rapport SMS d'une fiche. */
@@ -440,7 +448,24 @@ export interface ReviewRecord {
   accordLe?: Date | null;
   /** Il préfère ne pas répondre à cet avis. */
   refusLe?: Date | null;
+  /** Jour où l'avis a été laissé. `null` pour un avis collé à la main. */
+  avisLe?: Date | null;
+  /** Remise à Google après l'accord. Google la relit avant de la montrer. */
+  envoyeeLe?: Date | null;
+  /** Google n'a pas accepté la réponse : à changer. */
+  refuseeGoogleLe?: Date | null;
 }
+
+/** Notre accès à la fiche du client. Le jeton est chiffré, comme en base. */
+export interface ConnexionGoogle {
+  compte: string | null;
+  locationId: string;
+  refreshTokenEnc: string | null;
+  coupeLe: Date | null;
+}
+
+/** À la connexion, seuls les avis de la dernière semaine reçoivent une réponse d'office. */
+export const AVIS_RECENTS_MS = 7 * 24 * 3600 * 1000;
 
 /** Avis saisi à la main : Google ne nous a pas donné son identifiant. */
 export const PREFIXE_AVIS_SAISI = "manuel:";
@@ -539,6 +564,11 @@ export interface Repo {
    * l'artisan croit n'avoir jamais reçu d'avis.
    */
   listReviewsForProfile(profileId: string, limite?: number): Promise<ReviewRecord[]>;
+  /**
+   * Avis auxquels préparer une réponse : jamais demandés au client, et récents.
+   * À la connexion, une fiche peut porter cent avis anciens sans réponse : cent
+   * e-mails d'un coup feraient fuir le client. Il les demande un par un.
+   */
   listPendingReviews(profileId: string): Promise<ReviewRecord[]>;
   getReviewById(reviewId: string): Promise<ReviewRecord | null>;
   getProfileById(profileId: string): Promise<GoogleProfileRecord | null>;
@@ -550,7 +580,6 @@ export interface Repo {
    * C'est le chemin des avis négatifs, où l'artisan valide avant mise en ligne.
    */
   saveReviewDraft(reviewId: string, draft: string): Promise<void>;
-  markReviewFailed(reviewId: string): Promise<void>;
   // --- Avis saisis à la main, tant que Google ne nous les donne pas.
   /** `null` si le même avis (auteur, note, texte) est déjà enregistré. */
   creerAvis(input: {
@@ -569,6 +598,27 @@ export interface Repo {
   /** Avis en attente du client, ou acceptés et à publier. Tous clients confondus. */
   listerAvisSuivis(limite?: number): Promise<ReviewRecord[]>;
   majGestionnaire(profileId: string, actif: boolean): Promise<void>;
+
+  // --- Compte Google connecté par le client.
+  /** `false` si cet établissement est déjà relié à un autre de nos clients. */
+  relierFicheGoogle(input: {
+    profileId: string;
+    compte: string;
+    locationId: string;
+    refreshTokenEnc: string;
+  }): Promise<boolean>;
+  /** Efface l'accès ET les avis lus chez Google. Ceux collés à la main restent. */
+  delierFicheGoogle(profileId: string): Promise<void>;
+  getConnexionGoogle(profileId: string): Promise<ConnexionGoogle | null>;
+  noterAccesCoupe(profileId: string): Promise<void>;
+  /** Fiches à lire maintenant. Leur prochain passage est repoussé AVANT la lecture. */
+  reserverLecturesGoogle(prochaine: Date, limite: number): Promise<string[]>;
+  /** `vus` : tous les avis lus, même inchangés. C'est ce qui permet de les garder. */
+  enregistrerLecture(profileId: string, fusion: Fusion, vus: string[]): Promise<void>;
+  effacerAvisNonRelus(avant: Date): Promise<number>;
+  /** Acceptées par le client, pas encore remises à Google. */
+  listerReponsesAEnvoyer(limite: number): Promise<ReviewRecord[]>;
+  noterReponseEnvoyee(reviewId: string, etat: EtatReponse): Promise<void>;
 
   // --- Fiche Google préparée par nous, une fois, dès le premier mois payé.
   /** `true` la première fois seulement : c'est ce qui évite un second e-mail. */
@@ -630,6 +680,14 @@ export interface Repo {
    * qu'exige la LCD, qui vise le destinataire et non l'expéditeur.
    */
   estDesabonne(phone: string): Promise<boolean>;
+
+  // --- Programme de corrections. Voir migration 038.
+  /** Ce que le client a coché, lui seul pouvant le vérifier. */
+  tachesFaites(profileId: string): Promise<{ tache: string; faiteLe: Date }[]>;
+  /** Coche ou décoche. Recocher garde la première date. */
+  cocherTache(profileId: string, tache: string, faite: boolean): Promise<void>;
+  /** Demandes d'avis parties depuis cette date, pour cette fiche. */
+  compterDemandesAvis(profileId: string, depuis: Date): Promise<number>;
 
   /** Date du dernier SMS de demande d'avis envoyé à ce numéro pour cette fiche. */
   dernierEnvoiAvis(profileId: string, phone: string): Promise<Date | null>;
@@ -1015,6 +1073,11 @@ const users = new Map<string, UserRecord>();
 const companies = new Map<string, CompanyRecord>();
 const profiles = new Map<string, GoogleProfileRecord>();
 const reviews = new Map<string, ReviewRecord>();
+const avisLusLe = new Map<string, Date>();
+const connexions = new Map<
+  string,
+  { compte: string; refreshTokenEnc: string; due: Date | null }
+>();
 const magicLinks = new Map<string, MagicLinkRecord>();
 const evenementsStripe = new Set<string>();
 const demandesAvis: {
@@ -1040,6 +1103,7 @@ const usageAssistant = new Map<string, number>();
 const faqAssistant = new Map<string, FaqAssistantRecord & { profileId: string }>();
 const rendezVous = new Map<string, RendezVousRecord>();
 const posts = new Map<string, PostRecord>();
+const tachesCochees = new Map<string, { profileId: string; tache: string; faiteLe: Date }>();
 const usageSms = new Map<string, number>();
 /**
  * Posts vidéo, clés par `profil:période`.
@@ -1391,6 +1455,7 @@ export const memoryRepo: Repo = {
       callsGenerated: existante?.callsGenerated ?? 0,
       directionsGenerated: existante?.directionsGenerated ?? 0,
       avisAutomatique: existante?.avisAutomatique ?? true,
+      creeLe: existante?.creeLe ?? new Date(),
     };
     profiles.set(fiche.id, fiche);
     return fiche;
@@ -1470,6 +1535,7 @@ export const memoryRepo: Repo = {
       r.aiReplyDraft = texte ?? r.aiReplyDraft;
       r.accordLe = new Date();
       r.refusLe = null;
+      r.refuseeGoogleLe = null;
     } else {
       r.refusLe = new Date();
     }
@@ -1478,13 +1544,115 @@ export const memoryRepo: Repo = {
 
   async listerAvisSuivis(limite = 200) {
     return [...reviews.values()]
-      .filter((r) => r.status !== "approved" && !r.refusLe && (r.demandeLe || r.accordLe))
+      .filter(
+        (r) => r.status !== "approved" && !r.refusLe && !r.envoyeeLe && (r.demandeLe || r.accordLe),
+      )
       .slice(0, limite);
   },
 
   async majGestionnaire(profileId, actif) {
     const p = profiles.get(profileId);
     if (p) p.gestionnaireDepuis = actif ? new Date() : null;
+  },
+
+  async relierFicheGoogle({ profileId, compte, locationId, refreshTokenEnc }) {
+    const p = profiles.get(profileId);
+    if (!p) throw new Error(`Fiche introuvable : ${profileId}`);
+    if ([...profiles.values()].some((x) => x.id !== profileId && x.googleLocationId === locationId)) {
+      return false;
+    }
+    Object.assign(p, {
+      googleLocationId: locationId,
+      googleConnecteLe: p.googleConnecteLe ?? new Date(),
+      googleCoupeLe: null,
+    });
+    connexions.set(profileId, { compte, refreshTokenEnc, due: null });
+    return true;
+  },
+
+  async delierFicheGoogle(profileId) {
+    const p = profiles.get(profileId);
+    if (p) {
+      const libre = idSansAcces(p.companyId);
+      const pris = [...profiles.values()].some((x) => x.googleLocationId === libre);
+      Object.assign(p, {
+        googleConnecteLe: null, googleAvisLusLe: null, googleCoupeLe: null,
+        ...(!pris && { googleLocationId: libre }),
+      });
+    }
+    connexions.delete(profileId);
+    for (const r of [...reviews.values()]) {
+      if (r.googleProfileId === profileId && deGoogle(r)) reviews.delete(r.id);
+    }
+  },
+
+  async getConnexionGoogle(profileId) {
+    const p = profiles.get(profileId);
+    if (!p) return null;
+    const c = connexions.get(profileId);
+    return {
+      compte: c?.compte ?? null,
+      locationId: p.googleLocationId,
+      refreshTokenEnc: c?.refreshTokenEnc ?? null,
+      coupeLe: p.googleCoupeLe ?? null,
+    };
+  },
+
+  async noterAccesCoupe(profileId) {
+    const p = profiles.get(profileId);
+    if (p) p.googleCoupeLe ??= new Date();
+  },
+
+  async reserverLecturesGoogle(prochaine, limite) {
+    const dues = [...connexions.entries()]
+      .filter(([id, c]) => !profiles.get(id)?.googleCoupeLe && (!c.due || c.due <= new Date()))
+      .slice(0, limite);
+    for (const [, c] of dues) c.due = prochaine;
+    return dues.map(([id]) => id);
+  },
+
+  async enregistrerLecture(profileId, { nouveaux, changes, disparus }, vus) {
+    for (const n of nouveaux) {
+      const id = crypto.randomUUID();
+      reviews.set(id, { ...n, id, googleProfileId: profileId });
+    }
+    for (const c of changes) Object.assign(reviews.get(c.id) ?? {}, c);
+    for (const id of disparus) reviews.delete(id);
+    const le = new Date();
+    for (const r of reviews.values()) if (vus.includes(r.googleReviewId)) avisLusLe.set(r.id, le);
+    const p = profiles.get(profileId);
+    if (p) p.googleAvisLusLe = le;
+  },
+
+  async effacerAvisNonRelus(avant) {
+    const vieux = [...reviews.values()].filter((r) => {
+      const lu = avisLusLe.get(r.id);
+      return deGoogle(r) && lu && lu < avant;
+    });
+    for (const r of vieux) reviews.delete(r.id);
+    return vieux.length;
+  },
+
+  async listerReponsesAEnvoyer(limite) {
+    return [...reviews.values()]
+      .filter(
+        (r) =>
+          r.accordLe && !r.envoyeeLe && r.status !== "approved" && deGoogle(r) &&
+          connexions.has(r.googleProfileId) && !profiles.get(r.googleProfileId)?.googleCoupeLe,
+      )
+      .slice(0, limite);
+  },
+
+  async noterReponseEnvoyee(reviewId, etat) {
+    const r = reviews.get(reviewId);
+    if (!r) return;
+    const le = new Date();
+    if (etat === "refusee") {
+      Object.assign(r, { accordLe: null, envoyeeLe: null, refuseeGoogleLe: le });
+      return;
+    }
+    Object.assign(r, { envoyeeLe: le, refuseeGoogleLe: null });
+    if (etat === "en_ligne") Object.assign(r, { status: "approved", replyText: r.aiReplyDraft });
   },
 
   async ouvrirPreparationFiche(companyId) {
@@ -1526,8 +1694,13 @@ export const memoryRepo: Repo = {
 
   async listPendingReviews(profileId) {
     await seed();
+    const depuis = profiles.get(profileId)?.googleConnecteLe;
     return [...reviews.values()].filter(
-      (r) => r.googleProfileId === profileId && r.status === "pending" && !r.googleReviewId.startsWith(PREFIXE_AVIS_SAISI),
+      (r) =>
+        r.googleProfileId === profileId && r.status === "pending" &&
+        !r.googleReviewId.startsWith(PREFIXE_AVIS_SAISI) &&
+        !r.demandeLe && !r.accordLe && !r.refusLe &&
+        !(depuis && r.avisLe && r.avisLe.getTime() < depuis.getTime() - AVIS_RECENTS_MS),
     );
   },
 
@@ -1639,6 +1812,28 @@ export const memoryRepo: Repo = {
   async estDesabonne(phone) {
     await seed();
     return desabonnes.has(phone);
+  },
+
+  async tachesFaites(profileId) {
+    await seed();
+    return [...tachesCochees.values()].filter((t) => t.profileId === profileId);
+  },
+
+  async cocherTache(profileId, tache, faite) {
+    await seed();
+    const cle = `${profileId}:${tache}`;
+    if (!faite) tachesCochees.delete(cle);
+    else if (!tachesCochees.has(cle)) tachesCochees.set(cle, { profileId, tache, faiteLe: new Date() });
+  },
+
+  async compterDemandesAvis(profileId, depuis) {
+    await seed();
+    return (
+      demandesAvis.filter((d) => d.profileId === profileId && d.statut === "sent" && d.envoyeeA >= depuis).length +
+      demandesProgrammees.filter(
+        (d) => d.googleProfileId === profileId && d.statut === "sent" && d.concluLe && d.concluLe >= depuis,
+      ).length
+    );
   },
 
   async dernierEnvoiAvis(profileId, phone) {
@@ -2380,7 +2575,9 @@ export const memoryRepo: Repo = {
       if (!user?.phoneNumber) continue;
 
       const pending = [...reviews.values()].filter(
-        (r) => r.googleProfileId === p.id && r.status === "pending",
+        (r) =>
+          r.googleProfileId === p.id && r.status === "pending" &&
+          r.aiReplyDraft && !r.accordLe && !r.refusLe,
       ).length;
 
       // Si le propriétaire est une agence en marque blanche, c'est SA marque
@@ -2412,12 +2609,6 @@ export const memoryRepo: Repo = {
     // client, lui, reste visible sur la fiche Google — nous n'y touchons
     // jamais, et le formuler ainsi évite de laisser croire le contraire.
     r.status = "pending";
-  },
-  async markReviewFailed(reviewId) {
-    await seed();
-    const r = reviews.get(reviewId);
-    if (!r) throw new Error(`Avis introuvable : ${reviewId}`);
-    r.status = "failed";
   },
 };
 
@@ -2464,6 +2655,8 @@ export function __resetRepo() {
    */
   users.clear();
   preparations.clear();
+  connexions.clear();
+  avisLusLe.clear();
   companies.clear();
   profiles.clear();
   reviews.clear();
@@ -2481,6 +2674,7 @@ export function __resetRepo() {
   faqAssistant.clear();
   rendezVous.clear();
   posts.clear();
+  tachesCochees.clear();
   usageSms.clear();
   motsClesSuivis.clear();
   releves.length = 0;

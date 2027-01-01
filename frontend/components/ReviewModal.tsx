@@ -14,6 +14,8 @@ interface ReviewModalProps {
     action: "accord" | "refus" | "publiee",
     texte: string,
   ) => Promise<string | null>;
+  /** Écrit la réponse d'un avis qui n'en a pas encore. */
+  onEcrire: (reviewId: string) => Promise<{ reponse: string } | { erreur: string }>;
   /** Nous publions pour lui. Sinon il colle la réponse lui-même. */
   geres: boolean;
   /** Recherche Google de sa fiche, où il colle la réponse. */
@@ -34,6 +36,7 @@ export default function ReviewModal({
   review,
   onClose,
   onDecision,
+  onEcrire,
   geres,
   lienFiche,
 }: ReviewModalProps) {
@@ -64,6 +67,16 @@ export default function ReviewModal({
   // l'avertissement React sur le passage non-contrôlé → contrôlé.
   if (!shown) return null;
   const ouvert = shown.status === "needs_review" || shown.status === "no_reply";
+  // Lu chez Google, jamais répondu : il n'y a encore rien à accepter.
+  const aEcrire = ouvert && !shown.ai_reply_draft && !draft;
+
+  async function ecrire() {
+    setOccupe(true);
+    const r = await onEcrire(shown!.id);
+    setOccupe(false);
+    setErreur("erreur" in r ? r.erreur : null);
+    if ("reponse" in r) setDraft(r.reponse);
+  }
 
   async function decider(action: "accord" | "refus" | "publiee") {
     setOccupe(true);
@@ -110,6 +123,12 @@ export default function ReviewModal({
                 <div className="modal-comment">
                   {shown.comment || "Une note, sans texte."}
                 </div>
+                {ouvert && shown.refusee_google && (
+                  <p className="ob-erreur">
+                    Google n&apos;a pas accepté cette réponse. Changez le texte, puis renvoyez-la.
+                  </p>
+                )}
+                {!aEcrire && (
                 <div>
                   <label className="modal-draft-label" htmlFor="reply-draft">
                     {shown.status === "published" ? "Votre réponse" : "Réponse proposée"}
@@ -125,10 +144,11 @@ export default function ReviewModal({
                     }}
                   />
                 </div>
+                )}
                 {!ouvert && (
                   <p className="as-aide">
                     {shown.status === "approved"
-                      ? "Vous avez dit OK. Nous la mettons en ligne."
+                      ? "Vous avez dit OK. Google la relit avant de l'afficher."
                       : "Cette réponse est en ligne."}
                   </p>
                 )}
@@ -142,7 +162,14 @@ export default function ReviewModal({
                     {erreur}
                   </p>
                 )}
-                {ouvert && (
+                {aEcrire && (
+                  <div className="modal-actions">
+                    <button className="btn" disabled={occupe} onClick={() => void ecrire()}>
+                      {occupe ? "La réponse s'écrit…" : "Écrire la réponse"}
+                    </button>
+                  </div>
+                )}
+                {ouvert && !aEcrire && (
                   <div className="modal-actions">
                     {copie ? (
                       <>

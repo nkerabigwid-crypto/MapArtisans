@@ -9,6 +9,7 @@ import { DotPattern } from "@/components/ui/dot-pattern";
 import { Marquee } from "@/components/ui/marquee";
 import Tarifs from "@/components/marketing/Tarifs";
 import { PLANS, geoGrid, getGridStatus } from "@/lib/data";
+import { THEMES } from "@/lib/diagnostic";
 import { TRADE_LABELS } from "@/lib/trades";
 import GainSimulator from "@/components/marketing/GainSimulator";
 import EntetePublic from "@/components/EntetePublic";
@@ -127,19 +128,26 @@ export default function LandingPage() {
           cr={1}
         />
         <BlurFade delay={0.05} inView>
-          <ul className="lp-mots">
-            {["Référencement local", "SEO local", "Google Maps"].map((mot) => (
-              <li key={mot} className="lp-label">
-                {mot}
-              </li>
-            ))}
-          </ul>
-        </BlurFade>
-        <BlurFade delay={0.12} inView>
           <h1 className="lp-h1">
             Nous vous aidons à améliorer{" "}
             <span className="lp-accent">votre visibilité sur Google&nbsp;Maps</span>.
           </h1>
+        </BlurFade>
+        <BlurFade delay={0.12} inView>
+          {/* Le bandeau répète les mots pour tourner sans fin : un lecteur d'écran
+              lit la liste, une seule fois. */}
+          <ul className="sr-only">
+            {THEMES.map((mot) => (
+              <li key={mot}>{mot}</li>
+            ))}
+          </ul>
+          <Marquee aria-hidden pauseOnHover className="lp-mots [--duration:18s] [--gap:0.6rem]">
+            {THEMES.map((mot) => (
+              <span key={mot} className="lp-label">
+                {mot}
+              </span>
+            ))}
+          </Marquee>
         </BlurFade>
         <BlurFade delay={0.2} inView>
           <p className="lp-sub">

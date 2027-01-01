@@ -1,5 +1,6 @@
 // PAS de `import "server-only"` : même raison que les autres modules de ce dossier.
-import type { Concurrent, FichePublique } from "@/lib/diagnostic";
+import type { Concurrent, FichePublique, SiteLu } from "@/lib/diagnostic";
+import { normaliserAdresseSite, telecharger, type Telecharger } from "@/lib/server/assistant/lireSite";
 import { rayonMetres } from "./grille";
 import { ConfigurationPlacesAbsente, detailErreur, type Transport } from "./places";
 
@@ -19,6 +20,7 @@ const RACINE = "https://places.googleapis.com/v1/places";
 export interface DepsPlaces {
   cle?: string;
   transport?: Transport;
+  lirePage?: Telecharger;
 }
 
 async function appeler(
@@ -52,10 +54,10 @@ function urlFiche(placeId: string): string {
 export async function lireFichePublique(
   placeId: string,
   deps: DepsPlaces = {},
-): Promise<FichePublique> {
+): Promise<FichePublique & { adresseSite: string | null; numeros: string[] }> {
   const p = (await appeler(
     urlFiche(placeId),
-    "displayName,businessStatus,rating,userRatingCount,websiteUri,nationalPhoneNumber,regularOpeningHours.periods,primaryTypeDisplayName,photos.name",
+    "displayName,businessStatus,rating,userRatingCount,websiteUri,nationalPhoneNumber,internationalPhoneNumber,regularOpeningHours.periods,primaryType,primaryTypeDisplayName,types,photos.authorAttributions",
     deps,
   )) as {
     displayName?: { text?: string };
@@ -64,12 +66,16 @@ export async function lireFichePublique(
     userRatingCount?: number;
     websiteUri?: string;
     nationalPhoneNumber?: string;
+    internationalPhoneNumber?: string;
     regularOpeningHours?: { periods?: unknown[] };
+    primaryType?: string;
     primaryTypeDisplayName?: { text?: string };
-    photos?: unknown[];
+    types?: string[];
+    photos?: { authorAttributions?: { displayName?: string }[] }[];
   };
+  const nom = p.displayName?.text ?? "";
   return {
-    nom: p.displayName?.text ?? "",
+    nom,
     // Absent le plus souvent quand tout va bien : seul un état « fermé » compte.
     ouvert: !p.businessStatus?.startsWith("CLOSED"),
     note: p.rating ?? null,
@@ -78,7 +84,16 @@ export async function lireFichePublique(
     site: Boolean(p.websiteUri),
     horaires: Boolean(p.regularOpeningHours?.periods?.length),
     categorie: p.primaryTypeDisplayName?.text ?? null,
+    type: p.primaryType ?? null,
+    types: p.types ?? [],
     photos: p.photos?.length ?? 0,
+    // Une photo ajoutée par l'entreprise porte le nom de la fiche.
+    photosVous: (p.photos ?? []).filter((x) => x.authorAttributions?.some((a) => a.displayName === nom)).length,
+    adresseSite: p.websiteUri ?? null,
+    numeros: [p.nationalPhoneNumber, p.internationalPhoneNumber].flatMap((n) => {
+      const chiffres = n?.replace(/\D/g, "") ?? "";
+      return chiffres.length >= 8 ? [chiffres] : [];
+    }),
   };
 }
 
@@ -89,7 +104,7 @@ export async function lireConcurrents(
 ): Promise<Concurrent[]> {
   const r = (await appeler(
     `${RACINE}:searchText`,
-    "places.id,places.displayName,places.userRatingCount",
+    "places.id,places.displayName,places.userRatingCount,places.primaryType,places.primaryTypeDisplayName",
     deps,
     {
       textQuery: input.motCle,
@@ -104,13 +119,62 @@ export async function lireConcurrents(
       languageCode: "fr",
       regionCode: input.pays ?? "CH",
     },
-  )) as { places?: { id?: string; displayName?: { text?: string }; userRatingCount?: number }[] };
+  )) as {
+    places?: {
+      id?: string;
+      displayName?: { text?: string };
+      userRatingCount?: number;
+      primaryType?: string;
+      primaryTypeDisplayName?: { text?: string };
+    }[];
+  };
 
   return (r.places ?? []).flatMap((p) =>
     p.id && p.displayName?.text && p.id !== input.placeIdArtisan
-      ? [{ placeId: p.id, nom: p.displayName.text, avis: p.userRatingCount ?? 0 }]
+      ? [
+          {
+            placeId: p.id,
+            nom: p.displayName.text,
+            avis: p.userRatingCount ?? 0,
+            type: p.primaryType ?? null,
+            categorie: p.primaryTypeDisplayName?.text ?? null,
+          },
+        ]
       : [],
   );
+}
+
+const SITE_ATTENTE_MS = 8_000;
+
+/** Une page Facebook ou un annuaire n'est pas le site de l'entreprise. */
+const PAS_UN_SITE = /(^|\.)(facebook|instagram|linkedin|tiktok|youtube|google|whatsapp|wa|local|search)\.(com|me|ch|fr)$/i;
+
+/**
+ * Ouvre la page indiquée sur la fiche. Le contrôle de l'adresse — jamais une
+ * machine de notre réseau — est celui de `lireSite.ts`.
+ */
+export async function verifierSite(
+  adresse: string | null,
+  numeros: string[],
+  lirePage: Telecharger = telecharger,
+): Promise<SiteLu | null> {
+  const url = adresse ? normaliserAdresseSite(adresse) : null;
+  if (!url || PAS_UN_SITE.test(url.hostname)) return null;
+  // Un site lent ne doit pas faire attendre tout le rapport.
+  let minuteur: ReturnType<typeof setTimeout> | undefined;
+  const trop = new Promise<null>((fini) => {
+    minuteur = setTimeout(fini, SITE_ATTENTE_MS, null);
+  });
+  const page = await Promise.race([lirePage(url).catch(() => null), trop]);
+  clearTimeout(minuteur);
+  if (!page) return { ouvert: false, securise: false, memeTelephone: false };
+  // « 078 265 93 40 », « 078.265.93.40 » et « +41 (0)78… » sont le même numéro.
+  const chiffres = page.html.replace(/&nbsp;|&#160;/g, " ").replace(/\(0\)/g, "").replace(/[\s.\-–/()\u00a0\u202f]/g, "");
+  return {
+    ouvert: true,
+    securise: page.url.protocol === "https:",
+    memeTelephone: numeros.some((n) => chiffres.includes(n)),
+  };
 }
 
 export async function lireNom(placeId: string, deps: DepsPlaces = {}): Promise<string | null> {

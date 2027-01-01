@@ -41,6 +41,8 @@ export class LectureGoogleEchouee extends Error {
 export interface Etablissement {
   /** Identifiant stable, forme `locations/123…`. Clé unique en base. */
   locationId: string;
+  /** Compte qui le gère, forme `accounts/123…`. Les avis ne se lisent pas sans lui. */
+  compte: string;
   /**
    * Place ID, forme `ChIJ…`. Distinct de `locationId` : c'est LUI que Google
    * attend dans un lien d'avis. `null` si Google ne le publie pas encore, ce
@@ -93,11 +95,12 @@ export function formaterAdresse(
   return morceaux.length > 0 ? morceaux.join(", ") : null;
 }
 
-export function normaliserEtablissement(brut: LocationBrute): Etablissement | null {
+export function normaliserEtablissement(brut: LocationBrute, compte = ""): Etablissement | null {
   // Sans identifiant stable, la fiche ne peut pas être rattachée ni retrouvée.
   if (!brut.name) return null;
   return {
     locationId: brut.name,
+    compte,
     placeId: brut.metadata?.placeId?.trim() || null,
     businessName: brut.title?.trim() || "Établissement sans nom",
     address: formaterAdresse(brut.storefrontAddress),
@@ -137,7 +140,7 @@ export async function listerEtablissements(
         ? (page.locations as LocationBrute[])
         : [];
       for (const brute of brutes) {
-        const e = normaliserEtablissement(brute);
+        const e = normaliserEtablissement(brute, compte.name);
         if (e) resultats.push(e);
       }
       pageToken =
@@ -147,4 +150,24 @@ export async function listerEtablissements(
     } while (pageToken);
   }
   return resultats;
+}
+
+const simple = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * Celui de ses établissements qui est la fiche suivie ici.
+ *
+ * Un compte Google en gère souvent plusieurs, et la formule en comprend un. On ne
+ * prend donc jamais « le premier » : sans correspondance sûre, on ne relie rien.
+ */
+export function trouverFiche(
+  etablissements: Etablissement[],
+  fiche: { placeId: string | null; businessName: string },
+): Etablissement | null {
+  const parLieu = etablissements.find((e) => e.placeId && e.placeId === fiche.placeId);
+  if (parLieu) return parLieu;
+  // Google renumérote parfois un lieu. Le nom exact suffit s'il est seul à le porter.
+  const parNom = etablissements.filter((e) => simple(e.businessName) === simple(fiche.businessName));
+  return parNom.length === 1 ? parNom[0] : null;
 }

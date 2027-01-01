@@ -1,13 +1,21 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import type { ActionDiagnostic, Defaut } from "@/lib/diagnostic";
+import { useRef, useState } from "react";
+import ActionFiche from "./ActionFiche";
+import ProgrammeFiche from "./ProgrammeFiche";
+import PourquoiAbonner from "./PourquoiAbonner";
+import { EN_CLAIR, THEMES, themeDuDefaut, type Controle, type Defaut, type Theme } from "@/lib/diagnostic";
+import { avecAbonnement } from "@/lib/offre";
+import { DEMANDER_IA, jourFr } from "@/lib/programme";
 import type { EtatDiagnostic } from "@/lib/useDiagnostic";
 
-const GERER_FICHE = "https://business.google.com/";
+type Vue = "problemes" | "programme" | "controles";
 
-/** Le rapport : chaque défaut, sa solution, comment faire, et en combien de temps. */
+const ancre = (t: Theme) => `mot-${THEMES.indexOf(t)}`;
+
+const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+/** Le scan de la fiche : les problèmes, le programme, et tout ce qui est contrôlé. */
 export default function DiagnosticCard({
   profileId,
   etat,
@@ -18,12 +26,47 @@ export default function DiagnosticCard({
   onDemanderAvis: () => void;
 }) {
   const { diagnostic: d, erreur, refaire } = etat;
+  const [vue, setVue] = useState<Vue>("problemes");
+  const vuesRef = useRef<HTMLDivElement>(null);
+  // Ce qui vient d'être coché, par-dessus ce que le serveur a rendu : refaire
+  // tout le scan pour une case coûterait des appels à Google.
+  const [coches, setCoches] = useState<Record<string, string | null>>({});
+  const [erreurCoche, setErreurCoche] = useState<string | null>(null);
 
-  return (
-    <>
-      <div className="section-label">Diagnostic de votre fiche Google</div>
+  function voirTheme(t: Theme) {
+    setVue("controles");
+    requestAnimationFrame(() => document.getElementById(ancre(t))?.scrollIntoView({ block: "start" }));
+  }
 
-      {!d && (
+  // Le bouton est en bas de la liste : sans cela, le programme s'ouvrirait au milieu.
+  function voirProgramme() {
+    setVue("programme");
+    requestAnimationFrame(() => vuesRef.current?.scrollIntoView({ block: "start" }));
+  }
+
+  async function cocher(tache: string, faite: boolean) {
+    const avant = coches[tache];
+    setErreurCoche(null);
+    setCoches((c) => ({ ...c, [tache]: faite ? new Date().toISOString() : null }));
+    const r = await fetch("/api/fiche/programme", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ profileId, tache, faite }),
+    }).catch(() => null);
+    if (r?.ok) return;
+    setCoches((c) => {
+      const suite = { ...c };
+      if (avant === undefined) delete suite[tache];
+      else suite[tache] = avant;
+      return suite;
+    });
+    setErreurCoche("La case n'a pas été enregistrée. Vérifiez votre réseau, puis réessayez.");
+  }
+
+  if (!d) {
+    return (
+      <>
+        <div className="section-label">Votre référencement local</div>
         <div className="card" role="status">
           {erreur ? (
             <>
@@ -33,33 +76,94 @@ export default function DiagnosticCard({
               </button>
             </>
           ) : (
-            <p className="dg-texte">Nous examinons votre fiche et vos concurrents…</p>
+            <p className="dg-texte">
+              Nous contrôlons votre référencement local, votre SEO local, votre fiche Google Maps et
+              votre Visibilité IA…
+            </p>
           )}
         </div>
-      )}
+      </>
+    );
+  }
 
-      {d && (
-        <>
-          <div className="card dg-entete">
-            <div>
-              <div className="dg-nom">{d.nom}</div>
-              <div className="dg-date">
-                Examinée le{" "}
-                {new Date(d.le).toLocaleDateString("fr-CH", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                  timeZone: "Europe/Zurich",
-                })}
-              </div>
+  const faites: Record<string, string | null> = { ...d.faites, ...coches };
+  const controles = d.controles.map((c) =>
+    c.etat === "a_verifier" && faites[c.id] ? { ...c, etat: "bon" as const, constat: "Vérifié par vous" } : c,
+  );
+  const bons = controles.filter((c) => c.etat === "bon").length;
+  const aVerifier = controles.filter((c) => c.etat === "a_verifier").length;
+  const total = controles.length;
+  const iaPossible = d.programme.some((e) => e.taches.some((t) => t.action?.type === "ia"));
+
+  const vues: [Vue, string, number | null][] = [
+    ["problemes", "Problèmes", d.defauts.length],
+    ["programme", "Programme", null],
+    ["controles", "Tout le scan", total],
+  ];
+
+  return (
+    <>
+      <div className="section-label">Votre référencement local</div>
+      <div className="dg-tete">
+        <div className="dg-tete-haut">
+          <div>
+            <div className="dg-nom">{d.nom}</div>
+            <div className="dg-date">
+              Scannée le{" "}
+              {jourFr(new Date(d.le))} à{" "}
+              {new Date(d.le).toLocaleTimeString("fr-CH", {
+                hour: "2-digit",
+                minute: "2-digit",
+                timeZone: "Europe/Zurich",
+              })}
             </div>
-            <span className={`dg-bilan ${d.defauts.length ? "warn" : "good"}`}>
-              {d.defauts.length === 0
-                ? "Rien à corriger"
-                : `${d.defauts.length} défaut${d.defauts.length > 1 ? "s" : ""} à corriger`}
-            </span>
           </div>
+          <button type="button" className="dg-refaire" onClick={refaire}>
+            Scanner à nouveau
+          </button>
+        </div>
+        <p className="dg-score">
+          <b>{bons}</b> points sur {total} en ordre
+        </p>
+        <span className="dg-jauge" aria-hidden="true">
+          <i style={{ width: `${(bons / total) * 100}%` }} />
+        </span>
+        <p className="dg-reste">
+          {d.defauts.length === 0 ? "Aucun problème trouvé" : `${pluriel(d.defauts.length, "problème")} à corriger`}
+          {aVerifier > 0 && `, ${pluriel(aVerifier, "point")} à vérifier`}
+        </p>
+        <div className="dg-mots">
+          {THEMES.map((t) => (
+            <TuileMot key={t} theme={t} controles={controles} onOuvrir={() => voirTheme(t)} />
+          ))}
+        </div>
+      </div>
 
+      <div ref={vuesRef} className="filter-row dg-vues" role="group" aria-label="Partie du rapport affichée">
+        {vues.map(([cle, nom, n]) => (
+          <button
+            key={cle}
+            type="button"
+            className={`pill${vue === cle ? " active" : ""}`}
+            aria-pressed={vue === cle}
+            onClick={() => setVue(cle)}
+          >
+            {nom}
+            {n !== null && ` ${n}`}
+          </button>
+        ))}
+      </div>
+
+      {vue === "problemes" && (
+        <>
+          {d.defauts.length === 0 && (
+            <div className="card">
+              <p className="dg-texte">
+                Google ne montre aucun problème sur votre fiche. Le programme vous dit comment garder
+                votre place.
+              </p>
+            </div>
+          )}
           {d.defauts.map((x, i) => (
             <CarteDefaut
               key={x.id}
@@ -67,26 +171,52 @@ export default function DiagnosticCard({
               defaut={x}
               profileId={profileId}
               onDemanderAvis={onDemanderAvis}
+              onRefaire={refaire}
+              abonne={d.compte.abonne}
             />
           ))}
-
-          {d.bien.length > 0 && (
-            <>
-              <div className="section-label">Ce qui va bien</div>
-              <ul className="card dg-bien">
-                {d.bien.map((t) => (
-                  <li key={t}>{t}</li>
-                ))}
-              </ul>
-            </>
+          {iaPossible && (
+            <div className="card">
+              <p className="dg-mot">Visibilité IA</p>
+              <h3 className="dg-question">Et l&apos;IA, vous conseille-t-elle ?</h3>
+              <p className="dg-texte">
+                De plus en plus de clients demandent à une IA qui appeler. Nous lui posons trois
+                questions, comme un client. Cette première mesure est offerte.
+              </p>
+              <ActionFiche
+                action={DEMANDER_IA}
+                profileId={profileId}
+                onDemanderAvis={onDemanderAvis}
+                onRefaire={refaire}
+              />
+            </div>
           )}
-
-          <p className="dg-source">
-            Données <SourceGoogle />. Pas encore vérifiés : le texte de votre fiche, vos services et vos
-            réponses aux avis. Google ne nous y donne pas encore accès.
-          </p>
+          <button type="button" className="btn secondary dg-suite" onClick={voirProgramme}>
+            Voir le programme, étape par étape
+          </button>
         </>
       )}
+
+      {vue === "programme" && (
+        <ProgrammeFiche
+          programme={d.programme}
+          faites={faites}
+          erreur={erreurCoche}
+          profileId={profileId}
+          onCocher={cocher}
+          onDemanderAvis={onDemanderAvis}
+          onRefaire={refaire}
+        />
+      )}
+
+      {vue === "controles" && <ListeControles controles={controles} />}
+
+      <PourquoiAbonner diagnostic={d} controles={controles} />
+
+      <p className="dg-source">
+        Données <SourceGoogle />. Google ne nous montre pas votre description ni vos services&nbsp;:
+        vous les cochez vous-même dans le programme.
+      </p>
     </>
   );
 }
@@ -100,27 +230,96 @@ function SourceGoogle() {
   );
 }
 
+const SIGNES: Record<Controle["etat"], { signe: string; lu: string }> = {
+  bon: { signe: "✓", lu: "En ordre" },
+  probleme: { signe: "!", lu: "Problème" },
+  a_verifier: { signe: "?", lu: "À vérifier" },
+};
+
+/** Un des quatre mots, et où en est l'entreprise. Touché, il ouvre le détail. */
+function TuileMot({
+  theme,
+  controles,
+  onOuvrir,
+}: {
+  theme: Theme;
+  controles: Controle[];
+  onOuvrir: () => void;
+}) {
+  const siens = controles.filter((c) => c.theme === theme);
+  const bons = siens.filter((c) => c.etat === "bon").length;
+  const ia = theme === "Visibilité IA";
+  const resultat =
+    siens.length === 0
+      ? ia ? "Non mesurable" : "Aucune recherche suivie"
+      : ia
+        ? siens[0].constat
+        : `${bons} sur ${siens.length} en ordre`;
+  return (
+    <button type="button" className="dg-tuile" onClick={onOuvrir} disabled={siens.length === 0}>
+      <span className="dg-tuile-mot">{theme}</span>
+      <span className="dg-tuile-etat">{resultat}</span>
+    </button>
+  );
+}
+
+function ListeControles({ controles }: { controles: Controle[] }) {
+  return (
+    <div className="card dg-controles">
+      {THEMES.map((theme) => {
+        const lignes = controles.filter((c) => c.theme === theme);
+        if (lignes.length === 0) return null;
+        return (
+          <section key={theme} id={ancre(theme)}>
+            <h3 className="dg-theme">{theme}</h3>
+            <p className="dg-clair">{EN_CLAIR[theme]}</p>
+            <ul>
+              {lignes.map((c) => (
+                <li key={c.id}>
+                  <span className={`dg-signe ${c.etat}`} role="img" aria-label={SIGNES[c.etat].lu}>
+                    {SIGNES[c.etat].signe}
+                  </span>
+                  <span className="dg-controle-nom">{c.nom}</span>
+                  <span className="dg-controle-constat">{c.constat}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 function CarteDefaut({
   numero,
   defaut: x,
   profileId,
   onDemanderAvis,
+  onRefaire,
+  abonne,
 }: {
   numero: number;
   defaut: Defaut;
   profileId: string;
   onDemanderAvis: () => void;
+  onRefaire: () => void;
+  abonne: boolean;
 }) {
+  const avecNous = abonne ? null : avecAbonnement(x.id);
   const max = Math.max(1, ...(x.comparaison?.map((c) => c.avis) ?? []));
 
   return (
-    <article className="card dg-defaut">
-      <h3 className="dg-titre">
+    <details className="card dg-defaut" open={numero === 1}>
+      <summary className="dg-titre">
         <span className="dg-numero" aria-hidden="true">
           {numero}
         </span>
-        {x.titre}
-      </h3>
+        <span>
+          <span className="dg-mot">{themeDuDefaut(x.id)}</span>
+          {x.titre}
+        </span>
+      </summary>
       <p className="dg-texte">{x.constat}</p>
 
       {x.comparaison && (
@@ -156,70 +355,20 @@ function CarteDefaut({
       <p className="dg-texte">{x.delai}</p>
 
       {x.action && (
-        <Action action={x.action} profileId={profileId} onDemanderAvis={onDemanderAvis} />
+        <ActionFiche
+          action={x.action}
+          profileId={profileId}
+          onDemanderAvis={onDemanderAvis}
+          onRefaire={onRefaire}
+        />
       )}
-    </article>
-  );
-}
 
-function Action({
-  action,
-  profileId,
-  onDemanderAvis,
-}: {
-  action: ActionDiagnostic;
-  profileId: string;
-  onDemanderAvis: () => void;
-}) {
-  const router = useRouter();
-  const [occupe, setOccupe] = useState(false);
-  const [erreur, setErreur] = useState<string | null>(null);
-
-  if (action.type === "fiche") {
-    return (
-      <a className="btn" href={GERER_FICHE} target="_blank" rel="noopener noreferrer">
-        {action.libelle}
-      </a>
-    );
-  }
-  if (action.type === "avis") {
-    return (
-      <button type="button" className="btn" onClick={onDemanderAvis}>
-        {action.libelle}
-      </button>
-    );
-  }
-
-  const { motCle, remplace } = action;
-  async function suivre() {
-    setErreur(null);
-    setOccupe(true);
-    try {
-      const r = await fetch("/api/mots-cles", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ profileId, motCle, remplace }),
-      });
-      // Occupé jusqu'au rapport refait : il fera disparaître ce bouton.
-      if (r.ok) return router.refresh();
-      const d = await r.json().catch(() => ({}));
-      setErreur(d.error ?? "Le changement n'a pas abouti.");
-    } catch {
-      setErreur("Connexion impossible. Vérifiez votre réseau.");
-    }
-    setOccupe(false);
-  }
-
-  return (
-    <>
-      <button type="button" className="btn" disabled={occupe} onClick={suivre}>
-        {occupe ? "Enregistrement…" : action.libelle}
-      </button>
-      {erreur && (
-        <p className="ob-erreur" role="alert">
-          {erreur}
+      {avecNous && (
+        <p className="dg-nous">
+          <b>Avec votre abonnement</b>
+          {avecNous}
         </p>
       )}
-    </>
+    </details>
   );
 }

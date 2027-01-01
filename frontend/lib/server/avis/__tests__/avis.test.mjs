@@ -70,7 +70,7 @@ describe("Le OK du client", () => {
       assert.equal(politique.etapeAvis(await repo.getReviewById(a.id)), "a_valider");
 
       const r = await rep.enregistrerDecision(repo, a, { accord: true, texte: " Mon texte à moi. " }, { sender });
-      assert.deepEqual(r, { ok: true });
+      assert.deepEqual(r, { ok: true, envoyee: false });
       const apres = await repo.getReviewById(a.id);
       assert.equal(politique.etapeAvis(apres), "a_publier");
       assert.equal(apres.aiReplyDraft, "Mon texte à moi.");

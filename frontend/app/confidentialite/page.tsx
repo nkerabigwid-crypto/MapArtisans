@@ -54,6 +54,15 @@ export default function ConfidentialitePage() {
         à la remplir sur Google.
       </p>
       <p>
+        <strong>Si vous connectez votre compte Google</strong> : nous lisons les avis de votre
+        fiche, et les appels, itinéraires, clics et vues que Google y compte, par son accès
+        officiel. Nous n&apos;y publions que les réponses que vous avez acceptées. L&apos;avis est
+        transmis à OpenAI pour écrire la réponse, et à personne d&apos;autre. Les chiffres ne sont
+        pas enregistrés ; un avis que nous ne relisons plus est effacé sous trente jours. Vous
+        déconnectez votre compte dans les réglages : l&apos;accès est rendu à Google et les avis
+        lus sont effacés aussitôt.
+      </p>
+      <p>
         <strong>Les données de vos clients</strong> : nom et téléphone de ceux à qui vous
         demandez un avis, motif et date des rendez-vous. Elles servent à envoyer cette demande et
         à tenir votre agenda, rien d&apos;autre. Chaque SMS contient un lien pour ne plus en

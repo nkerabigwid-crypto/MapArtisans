@@ -1,5 +1,6 @@
 "use client";
 
+import Deconnexion from "@/components/Deconnexion";
 import EspaceClient from "@/components/EspaceClient";
 import EtatPreparation, { type Preparation } from "@/components/EtatPreparation";
 import { useState } from "react";
@@ -13,13 +14,27 @@ interface SettingsViewProps {
   /** Fiche rattachée, `null` avant. */
   profileId: string | null;
   avisAutomatique: boolean;
-  /** Google a-t-il ouvert son API à MapArtisans ? */
+  /** Peut-il connecter son compte Google ? */
   googleDisponible: boolean;
+  onDeconnecte: () => void;
   assistant: EtatAssistant;
   /** La fiche que nous préparons. `null` tant qu'aucun mois n'est payé. */
   preparation: Preparation;
   onOuvrirAssistant: () => void;
   flags: CompetitorFlag[];
+}
+
+/** « Avis lus le 2 janvier à 14:05. » Vide avant la première lecture. */
+function luLe(iso: string | null): string {
+  if (!iso) return "";
+  const le = new Date(iso).toLocaleString("fr-CH", {
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Zurich",
+  });
+  return ` Avis lus le ${le}.`;
 }
 
 export default function SettingsView({
@@ -28,6 +43,7 @@ export default function SettingsView({
   profileId,
   avisAutomatique,
   googleDisponible,
+  onDeconnecte,
   assistant,
   preparation,
   onOuvrirAssistant,
@@ -64,17 +80,24 @@ export default function SettingsView({
             <div className="row-sub">
               {!profileId
                 ? "Retrouvez votre fiche dans l'accueil."
-                : googleProfile.google_connected
-                  ? "Compte Google connecté."
-                  : "Position, QR code et demandes d'avis actifs. La lecture de vos avis attend l'accord de Google à notre application."}
+                : googleProfile.google_coupe
+                  ? "Google ne nous laisse plus lire votre fiche. Reconnectez votre compte."
+                  : googleProfile.google_connected
+                    ? `Compte Google connecté.${luLe(googleProfile.google_lus_le)}`
+                    : googleDisponible
+                      ? "Connectez votre compte Google : vos avis, vos appels et vos itinéraires arrivent ici."
+                      : "Position, QR code et demandes d'avis actifs. La connexion à votre compte Google arrive bientôt."}
             </div>
           </div>
-          {profileId && googleDisponible && !googleProfile.google_connected && (
+          {profileId && googleDisponible && (!googleProfile.google_connected || googleProfile.google_coupe) && (
             <a className="btn secondary" href="/api/auth/google">
-              Connecter
+              {googleProfile.google_coupe ? "Reconnecter" : "Connecter"}
             </a>
           )}
         </div>
+        {profileId && googleProfile.google_connected && (
+          <Deconnexion profileId={profileId} onFait={onDeconnecte} />
+        )}
         {profileId && (
           <div className="settings-row">
             <div>

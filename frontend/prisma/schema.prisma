@@ -216,6 +216,12 @@ model GoogleProfile {
   autoReviewRequest  Boolean  @default(true) @map("auto_review_request")
   /// Le client nous a ajoutés comme gestionnaire de sa fiche (migration 033).
   gestionnaireDepuis DateTime? @map("gestionnaire_depuis") @db.Timestamptz(6)
+  /// Compte Google connecté par le client (migration 039).
+  googleCompte       String?   @map("google_compte") @db.VarChar(255)
+  googleConnecteLe   DateTime? @map("google_connecte_le") @db.Timestamptz(6)
+  googleLectureDueLe DateTime? @map("google_lecture_due_le") @db.Timestamptz(6)
+  googleAvisLusLe    DateTime? @map("google_avis_lus_le") @db.Timestamptz(6)
+  googleCoupeLe      DateTime? @map("google_coupe_le") @db.Timestamptz(6)
   /// Prochain passage « Visibilité IA », repoussé avant de payer (migration 037).
   visibiliteIaDueLe  DateTime? @map("visibilite_ia_due_le") @db.Timestamptz(6)
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -225,6 +231,7 @@ model GoogleProfile {
   posts            Post[]
   rankTrackings    RankTracking[]
   visibiliteIa     VisibiliteIa[]
+  programmeTaches  ProgrammeTache[]
   qrCodes          QrCode[]
   competitorFlags  CompetitorFlag[]
 
@@ -257,6 +264,10 @@ model Review {
   demandeLe       DateTime?    @map("demande_le") @db.Timestamptz(6)
   accordLe        DateTime?    @map("accord_le") @db.Timestamptz(6)
   refusLe         DateTime?    @map("refus_le") @db.Timestamptz(6)
+  /// Lecture et publication chez Google (migration 039).
+  luLe            DateTime?    @map("lu_le") @db.Timestamptz(6)
+  envoyeeLe       DateTime?    @map("envoyee_le") @db.Timestamptz(6)
+  refuseeGoogle   DateTime?    @map("refusee_google") @db.Timestamptz(6)
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
   googleProfile GoogleProfile @relation(fields: [googleProfileId], references: [id], onDelete: Cascade)
@@ -334,6 +345,18 @@ model VisibiliteIa {
 
   @@index([googleProfileId, demandeeLe])
   @@map("visibilite_ia")
+}
+
+/// Points du programme cochés par le client (migration 038).
+model ProgrammeTache {
+  googleProfileId String   @map("google_profile_id") @db.Uuid
+  tache           String
+  faiteLe         DateTime @default(now()) @map("faite_le") @db.Timestamptz(6)
+
+  googleProfile GoogleProfile @relation(fields: [googleProfileId], references: [id], onDelete: Cascade)
+
+  @@id([googleProfileId, tache])
+  @@map("programme_taches")
 }
 
 // ---------------------------------------------------------------------------

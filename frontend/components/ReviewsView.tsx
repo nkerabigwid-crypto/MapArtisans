@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Review, ReviewStatus } from "@/lib/data";
+import type { GoogleProfile, Review, ReviewStatus } from "@/lib/data";
 
 interface ReviewsViewProps {
   reviews: Review[];
@@ -9,8 +9,10 @@ interface ReviewsViewProps {
   onOpenReview: (id: string) => void;
   /** Relit les données du serveur. */
   onChange: () => void;
-  /** Le client nous a ajoutés comme gestionnaire : nous lisons et publions. */
+  /** Nous lisons et publions pour lui : compte relié, ou gestionnaire ajouté. */
   geres: boolean;
+  google: GoogleProfile;
+  googleDisponible: boolean;
   /** Adresse Google à ajouter. `null` : il doit nous la demander. */
   emailGestion: string | null;
 }
@@ -30,6 +32,8 @@ export default function ReviewsView({
   onOpenReview,
   onChange,
   geres,
+  google,
+  googleDisponible,
   emailGestion,
 }: ReviewsViewProps) {
   const [filtre, setFiltre] = useState<"tous" | "a_valider">("tous");
@@ -61,6 +65,16 @@ export default function ReviewsView({
 
   return (
     <section className="view" aria-label="Avis">
+      {google.google_coupe && (
+        <div className="card as-annonce">
+          <p>Google ne nous laisse plus lire vos avis. Reconnectez votre compte pour reprendre.</p>
+          {googleDisponible && (
+            <a className="btn" href="/api/auth/google">
+              Reconnecter
+            </a>
+          )}
+        </div>
+      )}
       {reviews.length > 0 && (
         <>
           <div className="filter-row" role="group" aria-label="Filtrer les avis">
@@ -106,71 +120,86 @@ export default function ReviewsView({
         </>
       )}
 
-      <div className="section-label">Répondre à un avis</div>
-      <div className="card">
-        <form
-          className="da-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void ajouter(e.currentTarget);
-          }}
-        >
-          <p className="as-aide">
-            {geres
-              ? "Nous lisons vos avis pour vous. Un avis vous presse ? Collez-le ici."
-              : "Copiez l'avis depuis Google et collez-le ici : la réponse s'écrit toute seule."}
-          </p>
-          <label className="field-label" htmlFor="avis-note">
-            Combien d&apos;étoiles ?
-          </label>
-          <select id="avis-note" name="note" className="field-control" required defaultValue="">
-            <option value="" disabled>
-              Choisir
-            </option>
-            {[5, 4, 3, 2, 1].map((n) => (
-              <option key={n} value={n}>
-                {etoiles(n)}
-              </option>
-            ))}
-          </select>
-          <label className="field-label" htmlFor="avis-auteur">
-            Prénom ou nom affiché
-          </label>
-          <input
-            id="avis-auteur"
-            name="auteur"
-            className="field-control"
-            maxLength={120}
-            autoComplete="off"
-          />
-          <label className="field-label" htmlFor="avis-texte">
-            Ce qu&apos;il a écrit
-          </label>
-          <textarea
-            id="avis-texte"
-            name="texte"
-            className="field-control as-reponse"
-            rows={3}
-            maxLength={4000}
-            placeholder="Laissez vide s'il n'a mis que des étoiles"
-          />
-          <button type="submit" className="btn" disabled={occupe}>
-            {occupe ? "La réponse s'écrit…" : "Écrire la réponse"}
-          </button>
-          {message && (
-            <p
-              className={message.ok ? "da-succes" : "ob-erreur"}
-              role={message.ok ? "status" : "alert"}
+      {/* Compte relié : ses avis arrivent seuls, rien à coller. */}
+      {(!google.google_connected || google.google_coupe) && (
+        <>
+          <div className="section-label">Répondre à un avis</div>
+          <div className="card">
+            <form
+              className="da-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void ajouter(e.currentTarget);
+              }}
             >
-              {message.texte}
-            </p>
-          )}
-        </form>
-      </div>
+              <p className="as-aide">
+                {geres
+                  ? "Nous lisons vos avis pour vous. Un avis vous presse ? Collez-le ici."
+                  : "Copiez l'avis depuis Google et collez-le ici : la réponse s'écrit toute seule."}
+              </p>
+              <label className="field-label" htmlFor="avis-note">
+                Combien d&apos;étoiles ?
+              </label>
+              <select id="avis-note" name="note" className="field-control" required defaultValue="">
+                <option value="" disabled>
+                  Choisir
+                </option>
+                {[5, 4, 3, 2, 1].map((n) => (
+                  <option key={n} value={n}>
+                    {etoiles(n)}
+                  </option>
+                ))}
+              </select>
+              <label className="field-label" htmlFor="avis-auteur">
+                Prénom ou nom affiché
+              </label>
+              <input
+                id="avis-auteur"
+                name="auteur"
+                className="field-control"
+                maxLength={120}
+                autoComplete="off"
+              />
+              <label className="field-label" htmlFor="avis-texte">
+                Ce qu&apos;il a écrit
+              </label>
+              <textarea
+                id="avis-texte"
+                name="texte"
+                className="field-control as-reponse"
+                rows={3}
+                maxLength={4000}
+                placeholder="Laissez vide s'il n'a mis que des étoiles"
+              />
+              <button type="submit" className="btn" disabled={occupe}>
+                {occupe ? "La réponse s'écrit…" : "Écrire la réponse"}
+              </button>
+              {message && (
+                <p
+                  className={message.ok ? "da-succes" : "ob-erreur"}
+                  role={message.ok ? "status" : "alert"}
+                >
+                  {message.texte}
+                </p>
+              )}
+            </form>
+          </div>
+        </>
+      )}
 
       <div className="section-label">Nous confier vos avis</div>
       <div className="card">
-        {geres ? (
+        {!geres && googleDisponible ? (
+          <div className="as-annonce">
+            <p>
+              Connectez le compte Google qui gère votre fiche : vos avis arrivent ici tout seuls,
+              vous dites OK à la réponse et elle part sur Google.
+            </p>
+            <a className="btn" href="/api/auth/google">
+              Connecter
+            </a>
+          </div>
+        ) : geres ? (
           <p className="as-aide">
             C&apos;est en place. À chaque nouvel avis, vous recevez notre réponse par e-mail. Vous
             dites OK, nous la publions.

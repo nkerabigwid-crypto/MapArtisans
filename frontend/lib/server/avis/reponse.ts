@@ -3,23 +3,26 @@
 import { identiteEditeur } from "@/lib/legal";
 import { openAiReplyGenerator, type ReplyGenerator } from "@/lib/server/ai/openai";
 import { resolveEmailSender, type EmailSender } from "@/lib/server/email/sender";
+import { deGoogle } from "@/lib/server/google/avis";
+import { publierReponse } from "@/lib/server/google/lecture";
 import type { Repo, ReviewRecord } from "@/lib/server/repo";
 import { SITE_URL } from "@/lib/site";
 import { composeEmailAPublier, composeEmailAccord } from "./email";
 import { jetonAvis } from "./jeton";
 
 /**
- * Répondre à un avis sans l'accès automatique de Google.
+ * Répondre à un avis.
  *
  * Déo, 30.12.2026 : l'assistant écrit la réponse, positive ou négative, le
- * client la reçoit par e-mail, et dès qu'il dit OK nous la publions. La lecture
- * et la publication se font à la main, par une personne que le client a ajoutée
- * comme gestionnaire de sa fiche. Jamais par un programme qui cliquerait à sa
- * place dans Google : l'accès des programmes passe par l'API, et c'est justement
- * celle que Google ne nous a pas encore ouverte.
+ * client la reçoit par e-mail, et dès qu'il dit OK nous la publions.
+ *
+ * S'il a connecté son compte Google, la lecture et la publication passent par
+ * l'API. Sinon une personne qu'il a ajoutée comme gestionnaire les fait à la
+ * main, jamais un programme qui cliquerait à sa place dans Google.
  */
 
-export const TEXTE_REPONSE_MAX = 4000;
+/** Google compte en octets, et un « é » en prend deux. */
+const OCTETS_MAX = 4096;
 
 export interface AvisSaisi {
   auteur: string | null;
@@ -50,6 +53,8 @@ export async function preparerReponse(
   profileId: string,
   saisi: AvisSaisi,
   deps: { generateur?: ReplyGenerator } = {},
+  /** L'avis déjà enregistré, s'il a été lu chez Google. */
+  existant?: ReviewRecord,
 ): Promise<Resultat> {
   const [fiche, entreprise] = await Promise.all([
     repo.getProfileById(profileId),
@@ -65,6 +70,10 @@ export async function preparerReponse(
     city: fiche.city,
     businessName: fiche.businessName,
   });
+  if (existant) {
+    await repo.saveReviewDraft(existant.id, draft);
+    return { ok: true, avis: { ...existant, aiReplyDraft: draft } };
+  }
   const avis = await repo.creerAvis({
     profileId,
     reviewerName: saisi.auteur,
@@ -101,28 +110,40 @@ export async function demanderAccord(
 }
 
 /**
- * Enregistre la décision du client, puis nous prévient s'il a dit OK.
+ * Enregistre la décision du client, puis publie sa réponse s'il a dit OK.
  *
- * Notre e-mail peut échouer sans rien perdre : l'accord est enregistré, et la
- * réponse attend dans la console.
+ * Par l'API si son compte Google est connecté. Sinon, ou si Google ne répond
+ * pas, nous recevons un e-mail pour la coller à la main. Aucun des deux échecs
+ * ne perd rien : l'accord est enregistré, et la réponse attend dans la console.
  */
 export async function enregistrerDecision(
   repo: Repo,
   avis: ReviewRecord,
   decision: { accord: boolean; texte?: unknown },
-  deps: { sender?: EmailSender } = {},
-): Promise<{ ok: true } | { ok: false; raison: string }> {
+  deps: { sender?: EmailSender; publier?: typeof publierReponse } = {},
+): Promise<{ ok: true; envoyee: boolean } | { ok: false; raison: string }> {
   let texte: string | undefined;
   if (decision.accord) {
     texte = (typeof decision.texte === "string" ? decision.texte : (avis.aiReplyDraft ?? "")).trim();
     if (texte.length < 2) return { ok: false, raison: "La réponse est vide." };
-    if (texte.length > TEXTE_REPONSE_MAX) return { ok: false, raison: "La réponse est trop longue." };
+    if (Buffer.byteLength(texte) > OCTETS_MAX) return { ok: false, raison: "La réponse est trop longue." };
   }
   if (!(await repo.deciderReponse(avis.id, { accord: decision.accord, texte }))) {
     return { ok: false, raison: "Votre accord est déjà enregistré pour cet avis." };
   }
+  if (!decision.accord) return { ok: true, envoyee: false };
+  if (deGoogle(avis)) {
+    try {
+      if (await (deps.publier ?? publierReponse)(repo, avis)) return { ok: true, envoyee: true };
+    } catch (erreur) {
+      console.error("[avis] Google n'a pas pris la réponse :", erreur);
+    }
+    if ((await repo.getReviewById(avis.id))?.refuseeGoogleLe) {
+      return { ok: false, raison: "Google n'a pas accepté ce texte. Changez-le et renvoyez-le." };
+    }
+  }
   const nous = identiteEditeur()?.email;
-  if (decision.accord && nous) {
+  if (nous) {
     const fiche = await repo.getProfileById(avis.googleProfileId);
     await (deps.sender ?? resolveEmailSender())
       .send(
@@ -137,5 +158,5 @@ export async function enregistrerDecision(
       )
       .catch((e: unknown) => console.error("[avis] alerte « à publier » non envoyée :", e));
   }
-  return { ok: true };
+  return { ok: true, envoyee: false };
 }

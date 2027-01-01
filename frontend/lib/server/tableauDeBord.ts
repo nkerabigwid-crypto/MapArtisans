@@ -109,10 +109,9 @@ export interface DonneesTableauDeBord {
   /**
    * La connexion au compte Google est-elle ouverte ?
    *
-   * `false` tant que Google n'a pas accordé l'accès à son API. La fiche se
-   * rattache alors par son nom et sa ville : tout fonctionne, sauf la lecture
-   * des avis et la publication. Proposer un bouton Google qui échoue au retour
-   * serait pire que ne rien proposer.
+   * Voir googleOuvert. Fermée, la fiche se rattache par son nom et sa ville :
+   * tout fonctionne, sauf la lecture des avis et la publication. Proposer un
+   * bouton Google qui échoue au retour serait pire que ne rien proposer.
    */
   googleDisponible: boolean;
   /** `true` pour un administrateur : affiche l'accès à la console. */
@@ -219,7 +218,7 @@ export async function chargerTableauDeBord(
       joursEssai: verdict.joursRestants,
       accesOuvert: verdict.ok,
       messageAcces: !verdict.ok && verdict.motif ? messageBlocage(verdict.motif) : null,
-      googleDisponible: googleOuvert(),
+      googleDisponible: googleOuvert(utilisateur?.email),
       messageQuotaSms,
       estAdmin,
     };
@@ -243,7 +242,9 @@ export async function chargerTableauDeBord(
       suivi[0]?.motCle ??
       `${resolveTradeOrDefault(entreprise.tradeType).court} ${fiche.city}`.trim(),
     ai_auto_reply: fiche.aiAutoReply,
-    google_connected: Boolean(fiche.googleAccessTokenEnc),
+    google_connected: Boolean(fiche.googleConnecteLe),
+    google_coupe: Boolean(fiche.googleCoupeLe),
+    google_lus_le: fiche.googleAvisLusLe?.toISOString() ?? null,
     best_rank: suivi[0]?.historique[0]?.meilleure ?? 0,
   };
 
@@ -261,7 +262,8 @@ export async function chargerTableauDeBord(
         status: STATUT_AVIS[etapeAvis(r)],
         ai_reply_draft: r.aiReplyDraft ?? "",
         reply_text: r.replyText,
-        review_date: "",
+        review_date: r.avisLe?.toISOString() ?? "",
+        refusee_google: Boolean(r.refuseeGoogleLe),
       }),
     ),
     posts: publications.map(
@@ -305,7 +307,7 @@ export async function chargerTableauDeBord(
     motsClesMax: motsClesMax(entreprise.planId),
     visibiliteIa,
     avisAutomatique: fiche.avisAutomatique,
-    avisGeres: Boolean(fiche.gestionnaireDepuis),
+    avisGeres: Boolean(fiche.gestionnaireDepuis || fiche.googleConnecteLe),
     emailGestion,
     preparation,
     assistant: {
@@ -317,7 +319,7 @@ export async function chargerTableauDeBord(
     joursEssai: verdict.joursRestants,
     accesOuvert: verdict.ok,
     messageAcces: !verdict.ok && verdict.motif ? messageBlocage(verdict.motif) : null,
-    googleDisponible: googleOuvert(),
+    googleDisponible: googleOuvert(utilisateur?.email),
     messageQuotaSms,
     estAdmin,
   };

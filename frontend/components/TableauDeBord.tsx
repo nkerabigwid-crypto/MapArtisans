@@ -47,6 +47,8 @@ const PROFIL_VIDE = {
   keyword: "",
   ai_auto_reply: true,
   google_connected: false,
+  google_coupe: false,
+  google_lus_le: null,
   best_rank: 0,
 };
 
@@ -215,6 +217,19 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
     return null;
   }
 
+  /** Un ancien avis, lu chez Google et resté sans réponse. */
+  async function handleEcrire(avisId: string): Promise<{ reponse: string } | { erreur: string }> {
+    const r = await fetch("/api/avis/reponse", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ficheId: donnees.profileId, avisId }),
+    }).catch(() => null);
+    const d = (await r?.json().catch(() => null)) as { reponse?: string; error?: string } | null;
+    if (!r?.ok || !d?.reponse) return { erreur: d?.error ?? "Pas de connexion. Réessayez." };
+    router.refresh();
+    return { reponse: d.reponse };
+  }
+
   return (
     <div className="app">
       <TopBar
@@ -288,6 +303,7 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
             <ViewGate skeleton={<HomeSkeleton />} what="votre visibilité">
               <HomeView
                 profileId={donnees.profileId}
+                googleConnecte={googleProfile.google_connected && !googleProfile.google_coupe}
                 suivi={donnees.suivi}
                 motsClesMax={donnees.motsClesMax}
                 visibiliteIa={donnees.visibiliteIa}
@@ -325,6 +341,8 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
               onOpenReview={setOpenReviewId}
               onChange={() => router.refresh()}
               geres={donnees.avisGeres}
+              google={googleProfile ?? PROFIL_VIDE}
+              googleDisponible={donnees.googleDisponible}
               emailGestion={donnees.emailGestion}
             />
           </ViewGate>
@@ -371,6 +389,7 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
               profileId={donnees.profileId}
               avisAutomatique={donnees.avisAutomatique}
               googleDisponible={donnees.googleDisponible}
+              onDeconnecte={() => router.refresh()}
               assistant={donnees.assistant}
               preparation={donnees.preparation}
               onOuvrirAssistant={() => setView("assistant")}
@@ -393,6 +412,7 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
         review={openReview}
         onClose={() => setOpenReviewId(null)}
         onDecision={handleDecision}
+        onEcrire={handleEcrire}
         geres={donnees.avisGeres}
         lienFiche={`https://www.google.com/search?q=${encodeURIComponent(
           `${googleProfile?.business_name ?? ""} ${googleProfile?.city ?? ""}`.trim(),

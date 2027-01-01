@@ -33,7 +33,7 @@ register(
 
 const MOI = "ChIJ_moi";
 const vraiFetch = globalThis.fetch;
-let diag, repoMod, session, routeDiag, routeMots, NextRequest;
+let suiviIa, routeIa, diag, publique, repoMod, session, routeDiag, routeMots, routeProg, NextRequest;
 let appels, pannes;
 
 /** Google en miniature : deux recherches, trois fiches. */
@@ -56,9 +56,13 @@ async function google(url, init) {
   if (u.includes(MOI)) {
     return Response.json({
       displayName: { text: "ValTransfer Sion" }, businessStatus: "OPERATIONAL", rating: 4.7,
-      userRatingCount: 12, websiteUri: "https://exemple.test", nationalPhoneNumber: "021",
+      userRatingCount: 12, websiteUri: "https://www.facebook.com/valtransfer", nationalPhoneNumber: "078 265 93 40",
+      internationalPhoneNumber: "+41 78 265 93 40", primaryType: "taxi_service", types: ["taxi_service"],
       regularOpeningHours: { periods: [{}] }, primaryTypeDisplayName: { text: "Service de taxi" },
-      photos: Array(10).fill({}),
+      photos: [
+        { authorAttributions: [{ displayName: "ValTransfer Sion" }] },
+        ...Array(9).fill({ authorAttributions: [{ displayName: "Un client" }] }),
+      ],
     });
   }
   return Response.json({ displayName: { text: "Taxi Service Valais" } });
@@ -69,6 +73,10 @@ before(async () => {
   repoMod = await import("../../repo.ts");
   session = await import("../../session.ts");
   diag = await import("../diagnostic.ts");
+  publique = await import("../fichePublique.ts");
+  routeProg = await import("../../../../app/api/fiche/programme/route.ts");
+  suiviIa = await import("../suiviVisibiliteIa.ts");
+  routeIa = await import("../../../../app/api/fiche/visibilite-ia/route.ts");
   routeDiag = await import("../../../../app/api/fiche/diagnostic/route.ts");
   routeMots = await import("../../../../app/api/mots-cles/route.ts");
 });
@@ -151,8 +159,116 @@ describe("Collecte", () => {
     const { repo, fiche, entreprise } = await client();
     pannes = [/searchText/];
     const d = await diag.diagnostiquer(repo, fiche, entreprise);
-    assert.ok(d.bien.includes("Note de 4,7 sur 5"));
+    assert.equal(d.controles.find((c) => c.id === "note").constat, "4,7 sur 5");
     assert.ok(!d.defauts.some((x) => x.id === "recherche"));
+  });
+});
+
+describe("Le site indiqué sur la fiche", () => {
+  const NUMEROS = ["0782659340", "41782659340"];
+  const lireAvec = (html, adresse = "https://valtransfer.test/", final = adresse) =>
+    publique.verifierSite(adresse, NUMEROS, async () => (html === null ? null : { url: new URL(final), html }));
+
+  test("le même numéro, quelle que soit sa mise en forme", async () => {
+    for (const html of ["078 265 93 40", "078.265.93.40", "+41 (0)78 265 93 40", "078&nbsp;265&nbsp;93&nbsp;40", 'href="tel:+41782659340"']) {
+      assert.deepEqual(await lireAvec(html), { ouvert: true, securise: true, memeTelephone: true }, html);
+    }
+    assert.equal((await lireAvec("021 539 43 88")).memeTelephone, false);
+  });
+
+  test("http sans redirection, page illisible, page Facebook, adresse interne", async () => {
+    assert.equal((await lireAvec("x", "http://valtransfer.test/")).securise, false);
+    assert.equal((await lireAvec("x", "http://valtransfer.test/", "https://valtransfer.test/")).securise, true);
+    assert.equal((await lireAvec(null)).ouvert, false);
+    for (const a of ["https://www.facebook.com/x", "http://127.0.0.1/", "http://localhost/", null]) {
+      assert.equal(await publique.verifierSite(a, NUMEROS, () => assert.fail("rien ne doit être lu")), null, String(a));
+    }
+  });
+});
+
+describe("Première mesure Visibilité IA, offerte", () => {
+  const oui = async () => true;
+  const poserAvec = (reponses) => {
+    const posees = [];
+    return { posees, poser: async (q) => (posees.push(q), reponses[posees.length - 1]) };
+  };
+
+  test("trois questions, une seule fois, puis le rapport le dit", async () => {
+    const { repo, fiche, entreprise } = await client();
+    assert.equal(await suiviIa.mesurePourRapport(repo, fiche, entreprise), "possible");
+    const ia = poserAvec(["Appelez Taxi Sion.", "Val Transfer répond vite.", "Taxi Omar."]);
+    assert.equal(await suiviIa.mesurerUneFois(repo, fiche, entreprise, oui, ia), "fait");
+    assert.ok(ia.posees.every((q) => !/valtransfer/i.test(q)), "jamais son nom dans la question");
+
+    const d = await diag.diagnostiquer(repo, fiche, entreprise);
+    assert.equal(d.controles.find((c) => c.id === "ia").constat, "Cité 1 fois sur 3");
+    const jamais = () => assert.fail("une deuxième mesure serait payée");
+    assert.equal(await suiviIa.mesurerUneFois(repo, fiche, entreprise, jamais, { poser: jamais }), "fait");
+  });
+
+  test("plafond, panne et nom non mesurable : rien n'est enregistré", async () => {
+    const { repo, fiche, entreprise } = await client();
+    const jamais = () => assert.fail("rien ne doit être demandé");
+    assert.equal(await suiviIa.mesurerUneFois(repo, fiche, entreprise, async () => false, { poser: jamais }), "plafond");
+    await assert.rejects(suiviIa.mesurerUneFois(repo, fiche, entreprise, oui, { poser: async () => { throw new Error("panne"); } }));
+    const banal = { ...fiche, businessName: "VTC Sion" };
+    assert.equal(await suiviIa.mesurePourRapport(repo, banal, entreprise), null);
+    assert.equal(await suiviIa.mesurerUneFois(repo, banal, entreprise, jamais), "impossible");
+    assert.equal(await suiviIa.mesurerUneFois(repo, fiche, { ...entreprise, planId: "essentiel" }, jamais), "impossible");
+    assert.equal(await suiviIa.mesurePourRapport(repo, fiche, entreprise), "possible");
+  });
+
+  test("la route : connexion, propriétaire, abonnement arrêté, plafond", async () => {
+    const { repo, u, fiche } = await client();
+    const autre = await client("autre@exemple.test");
+    const demander = (uid) => appeler(routeIa, "POST", uid, "/api/fiche/visibilite-ia", { profileId: fiche.id });
+    assert.equal((await demander(null)).statut, 401);
+    assert.equal((await demander(autre.u.id)).statut, 404);
+    globalThis.__permis = async () => false;
+    assert.equal((await demander(u.id)).statut, 429);
+    await repo.majAbonnement({ userId: u.id, statut: "canceled", planId: "basique" });
+    assert.equal((await demander(u.id)).statut, 402);
+  });
+});
+
+describe("POST /api/fiche/programme", () => {
+  const cocher = (uid, corps) => appeler(routeProg, "POST", uid, "/api/fiche/programme", corps);
+
+  test("coché, relu au scan suivant avec sa date, puis décoché", async () => {
+    const { u, fiche } = await client();
+    const corps = { profileId: fiche.id, tache: "description", faite: true };
+    assert.equal((await cocher(u.id, corps)).statut, 200);
+    const date = (await lire(u.id, fiche.id)).corps.faites.description;
+    assert.ok(Date.now() - Date.parse(date) < 60_000);
+    await cocher(u.id, corps);
+    assert.equal((await lire(u.id, fiche.id)).corps.faites.description, date, "recocher garde la date");
+    await cocher(u.id, { ...corps, faite: false });
+    assert.deepEqual((await lire(u.id, fiche.id)).corps.faites, {});
+  });
+
+  test("refusé sans connexion, pour la fiche d'un autre, pour un point que Google montre", async () => {
+    const { repo, u, fiche } = await client();
+    const autre = await client("autre@exemple.test");
+    const corps = { profileId: fiche.id, tache: "services", faite: true };
+    assert.equal((await cocher(null, corps)).statut, 401);
+    assert.equal((await cocher(autre.u.id, corps)).statut, 404);
+    for (const faux of [{ tache: "telephone" }, { tache: "x".repeat(500) }, { faite: "oui" }, { profileId: 3 }]) {
+      assert.equal((await cocher(u.id, { ...corps, ...faux })).statut, 400);
+    }
+    await repo.majAbonnement({ userId: u.id, statut: "canceled", planId: "basique" });
+    assert.equal((await cocher(u.id, corps)).statut, 402);
+    assert.deepEqual(await repo.tachesFaites(fiche.id), []);
+  });
+
+  test("les demandes d'avis de la semaine, celles de cette fiche seulement", async () => {
+    const { repo, fiche, entreprise } = await client();
+    const autre = await client("autre@exemple.test");
+    for (const [id, statut] of [[fiche.id, "sent"], [fiche.id, "failed"], [autre.fiche.id, "sent"]]) {
+      await repo.enregistrerDemandeAvis({ profileId: id, clientPhone: "+41780000000", statut });
+    }
+    const d = await diag.diagnostiquer(repo, fiche, entreprise);
+    const avis = d.programme.flatMap((e) => e.taches).find((t) => t.id === "avis");
+    assert.match(avis.preuve, /^1 demande envoyée/);
   });
 });
 

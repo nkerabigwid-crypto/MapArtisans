@@ -9,6 +9,10 @@ export interface EtatDiagnostic {
   refaire: () => void;
 }
 
+/** Un « : » ou un guillemet ne doit jamais se retrouver seul en début de ligne. */
+const espaces = (_cle: string, v: unknown) =>
+  typeof v === "string" ? v.replace(/ (?=[:;?!»])/g, "\u00a0").replace(/« /g, "«\u00a0") : v;
+
 /**
  * Le diagnostic de la fiche, demandé une fois la page affichée.
  *
@@ -30,7 +34,7 @@ export function useDiagnostic(profileId: string | null, suivi: string): EtatDiag
         const r = await fetch(`/api/fiche/diagnostic?profileId=${encodeURIComponent(profileId)}`, {
           signal: arret.signal,
         });
-        const d = await r.json();
+        const d = JSON.parse(await r.text(), espaces);
         setResultat(
           r.ok
             ? { diagnostic: d as Diagnostic, erreur: null }

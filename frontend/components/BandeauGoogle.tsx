@@ -20,7 +20,24 @@ const MESSAGES: Record<string, { ton: "bon" | "info" | "alerte"; titre: string; 
     ton: "bon",
     titre: "Fiche Google connectée",
     corps:
-      "Vos avis vont commencer à remonter. Le premier relevé de position arrive sous 24 heures.",
+      "Vos avis sont dans l'onglet Avis, et vos appels et itinéraires dans l'accueil. Rien ne part sur Google sans votre OK.",
+  },
+  "autre-fiche": {
+    ton: "alerte",
+    titre: "Ce compte Google ne gère pas votre fiche",
+    corps:
+      "Il gère d'autres établissements, mais pas celui que vous suivez ici. Recommencez avec le compte Google de cette fiche.",
+  },
+  "deja-reliee": {
+    ton: "alerte",
+    titre: "Cette fiche est déjà reliée",
+    corps:
+      "Un autre compte MapArtisans suit déjà cette fiche. Si elle est à vous, écrivez-nous : nous regardons avec vous.",
+  },
+  "sans-fiche": {
+    ton: "info",
+    titre: "Retrouvez d'abord votre fiche",
+    corps: "Cherchez votre entreprise par son nom et sa ville, puis connectez votre compte Google.",
   },
   annule: {
     ton: "info",
@@ -38,7 +55,7 @@ const MESSAGES: Record<string, { ton: "bon" | "info" | "alerte"; titre: string; 
     ton: "info",
     titre: "Connexion Google bientôt disponible",
     corps:
-      "Google n'a pas encore ouvert son accès à notre application. Retrouvez votre fiche par son nom et sa ville : la position, le QR code et les demandes d'avis fonctionnent sans cette connexion.",
+      "Retrouvez votre fiche par son nom et sa ville : la position, le QR code et les demandes d'avis fonctionnent sans cette connexion.",
   },
   echec: {
     ton: "alerte",
@@ -53,10 +70,12 @@ export default function BandeauGoogle() {
    * `useSearchParams` plutôt qu'une lecture de window dans un effet : le motif
    * est disponible au PREMIER rendu, sans passer par un setState qui
    * provoquerait un second rendu en cascade de tout le tableau de bord.
+   *
+   * Gardé dans un état : effacer l'adresse, plus bas, met à jour useSearchParams,
+   * et le bandeau disparaissait avant d'être lu.
    */
-  const params = useSearchParams();
-  const recu = params.get("google");
-  const motif = recu && recu in MESSAGES ? recu : null;
+  const recu = useSearchParams().get("google");
+  const [motif] = useState(recu && recu in MESSAGES ? recu : null);
 
   const [ferme, setFerme] = useState(false);
 
@@ -68,8 +87,7 @@ export default function BandeauGoogle() {
      * et encore trois jours plus tard.
      *
      * `replaceState` et non `push` : un retour arrière ne doit pas ramener le
-     * bandeau. Next ne réévalue pas useSearchParams sur replaceState, donc le
-     * bandeau reste affiché pour cette visite — c'est voulu.
+     * bandeau.
      */
     const restants = new URLSearchParams(window.location.search);
     restants.delete("google");

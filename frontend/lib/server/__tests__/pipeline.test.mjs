@@ -107,164 +107,116 @@ function waitForJob(worker, jobId, timeoutMs = 15_000) {
 }
 
 // ---------------------------------------------------------------------------
-describe("Pipeline avis → IA → publication (BullMQ + Redis réel)", () => {
-  test("un avis POSITIF, sur une fiche avec réponse auto, est publié et approuvé", async () => {
+describe("Pipeline avis → IA → OK du client (BullMQ + Redis réel)", () => {
+  const boite = () => {
+    const mails = [];
+    return { mails, sender: { async send(m) { mails.push(m); } } };
+  };
+  const ecrire = (texte = "Merci !") => ({ async generateReply() { return texte; } });
+
+  test("un avis positif est préparé, demandé au client, et PAS publié", async () => {
     await clearQueue();
     repoMod.__resetRepo();
     const repo = repoMod.getRepo();
+    assert.equal(await queueMod.enqueuePendingReviews(repo), 3, "les 3 avis de g-001");
 
-    const enqueued = await queueMod.enqueuePendingReviews(repo);
-    assert.equal(enqueued, 3, "les 3 avis en attente de g-001 (seule fiche avec réponse auto)");
-
-    const generatedTexts = [];
+    const contextes = [];
+    const { mails, sender } = boite();
     const worker = workerMod.createReviewWorker({
       repo,
+      sender,
       generator: {
         async generateReply(ctx) {
-          generatedTexts.push(ctx);
+          contextes.push(ctx);
           return `Merci pour votre retour à ${ctx.city} !`;
         },
       },
-      publisher: { async publishReviewReply() {} }, // simule un Google déjà approuvé
     });
-
-    const outcome = await waitForJob(worker, "r-003");
+    const issue = await waitForJob(worker, "r-003");
     await worker.close();
 
-    assert.equal(outcome, "completed");
-    const ctx = generatedTexts.find((c) => c.rating === 5 && c.comment);
-    assert.ok(ctx, "le contexte de l'avis positif doit avoir été passé au générateur");
-    assert.equal(ctx.tradeType, "plombier");
-    assert.equal(ctx.city, "Lyon");
-
-    const review = await repo.getReviewById("r-003");
-    assert.equal(review.status, "approved");
-    assert.equal(review.replyText, "Merci pour votre retour à Lyon !");
+    assert.equal(issue, "completed");
+    const ctx = contextes.find((c) => c.rating === 5 && c.comment);
+    assert.deepEqual([ctx.tradeType, ctx.city], ["plombier", "Lyon"]);
+    const avis = await repo.getReviewById("r-003");
+    assert.equal(avis.status, "pending");
+    assert.equal(avis.replyText, null, "rien en ligne sans son OK");
+    assert.equal(avis.aiReplyDraft, "Merci pour votre retour à Lyon !");
+    assert.ok(avis.demandeLe);
+    assert.ok(mails.some((m) => /Merci pour votre retour à Lyon/.test(m.text)));
   });
 
-  test("sans accès Google approuvé, l'avis est marqué en échec (pas de faux succès)", async () => {
-    await clearQueue();
-    repoMod.__resetRepo();
-    const repo = repoMod.getRepo();
-    await queueMod.enqueuePendingReviews(repo);
-
-    // Aucun publisher injecté : le worker retombe sur defaultResolvePublisher,
-    // qui lit googleAccessTokenEnc (null dans les données de départ) et donc
-    // sur notYetApprovedPublisher.
-    const worker = workerMod.createReviewWorker({
-      repo,
-      generator: { async generateReply() { return "brouillon généré"; } },
-    });
-
-    const outcome = await waitForJob(worker, "r-003");
-    await worker.close();
-
-    assert.equal(outcome, "failed");
-    const review = await repo.getReviewById("r-003");
-    assert.equal(review.status, "failed");
-    assert.equal(review.replyText, null, "rien ne doit être écrit comme publié si ça ne l'est pas");
-  });
-
-  test("un avis sur une fiche sans réponse auto n'est jamais mis en file", async () => {
-    await clearQueue();
-    repoMod.__resetRepo();
-    const repo = repoMod.getRepo();
-    await queueMod.enqueuePendingReviews(repo);
-    const untouched = await repo.getReviewById("r-002"); // g-002, aiAutoReply=false
-    assert.equal(untouched.status, "pending", "ni approuvé ni en échec : jamais traité");
-  });
-
-  test("défense en profondeur : même envoyé directement au worker, un avis sans réponse auto n'est pas publié", async () => {
-    repoMod.__resetRepo();
-    const repo = repoMod.getRepo();
-    let called = false;
-    await workerMod.processReviewReplyJob(
-      { reviewId: "r-002" },
-      { repo, generator: { async generateReply() { called = true; return "x"; } } },
-    );
-    assert.equal(called, false, "le générateur ne doit même pas être invoqué");
-    const review = await repo.getReviewById("r-002");
-    assert.equal(review.status, "pending");
-  });
-
-  test("un avis déjà traité n'est pas retraité (idempotence)", async () => {
-    repoMod.__resetRepo();
-    const repo = repoMod.getRepo();
-    await repo.saveReviewReply("r-003", "déjà répondu manuellement");
-    let called = false;
-    await workerMod.processReviewReplyJob(
-      { reviewId: "r-003" },
-      { repo, generator: { async generateReply() { called = true; return "x"; } } },
-    );
-    assert.equal(called, false);
-    assert.equal((await repo.getReviewById("r-003")).replyText, "déjà répondu manuellement");
-  });
-  test("un avis NÉGATIF n'est jamais publié : brouillon préparé, validation laissée à l'artisan", async () => {
-    repoMod.__resetRepo();
-    const repo = repoMod.getRepo();
-
-    let publie = false;
-    await workerMod.processReviewReplyJob(
-      { reviewId: "r-001" }, // 2 étoiles, sur une fiche où aiAutoReply est ACTIF
-      {
-        repo,
-        generator: { async generateReply() { return "Nous sommes navrés de cette impression."; } },
-        publisher: { async publishReviewReply() { publie = true; } },
-      },
-    );
-
-    assert.equal(publie, false, "rien ne doit partir sur Google sans validation humaine");
-    const review = await repo.getReviewById("r-001");
-    assert.equal(review.status, "pending", "l'avis reste dans la file « à valider »");
-    assert.equal(review.replyText, null, "aucune réponse en ligne");
-    assert.equal(
-      review.aiReplyDraft,
-      "Nous sommes navrés de cette impression.",
-      "le brouillon est bien préparé — c'est le service rendu à l'artisan",
-    );
-  });
-
-  test("le seuil porte sur la note, pas sur la fiche : 3 étoiles reste en validation, 4 passe", async () => {
-    // 3 étoiles est une insatisfaction polie : elle mérite la même prudence
-    // qu'un avis à 1. C'est la frontière exacte que ce test fige.
-    for (const [note, publicationAttendue] of [[3, false], [4, true]]) {
+  for (const note of [1, 3, 4, 5]) {
+    test(`note ${note} : même règle, le client décide`, async () => {
       repoMod.__resetRepo();
       const repo = repoMod.getRepo();
+      (await repo.getReviewById("r-001")).rating = note;
+      const { mails, sender } = boite();
+      await workerMod.processReviewReplyJob({ reviewId: "r-001" }, { repo, sender, generator: ecrire() });
       const avis = await repo.getReviewById("r-001");
-      avis.rating = note;
+      assert.deepEqual([avis.status, avis.replyText, mails.length], ["pending", null, 1]);
+    });
+  }
 
-      let publie = false;
+  test("un avis déjà demandé, refusé ou répondu n'est pas repris", async () => {
+    for (const fait of [{ demandeLe: new Date() }, { refusLe: new Date() }, { status: "approved" }]) {
+      repoMod.__resetRepo();
+      const repo = repoMod.getRepo();
+      Object.assign(await repo.getReviewById("r-003"), fait);
+      let appele = false;
       await workerMod.processReviewReplyJob(
-        { reviewId: "r-001" },
-        {
-          repo,
-          generator: { async generateReply() { return "reponse"; } },
-          publisher: { async publishReviewReply() { publie = true; } },
-        },
+        { reviewId: "r-003" },
+        { repo, generator: { async generateReply() { appele = true; return "x"; } } },
       );
-      assert.equal(publie, publicationAttendue, `note ${note}`);
+      assert.equal(appele, false);
     }
   });
 
-  test("un avis « étoiles seules » est traité, et le modèle est prévenu qu'il n'y a pas de texte", async () => {
+  test("une fiche qui a coupé le réglage n'est ni mise en file ni traitée", async () => {
+    await clearQueue();
     repoMod.__resetRepo();
     const repo = repoMod.getRepo();
+    await queueMod.enqueuePendingReviews(repo);
+    let appele = false;
+    await workerMod.processReviewReplyJob(
+      { reviewId: "r-002" }, // g-002, aiAutoReply=false
+      { repo, generator: { async generateReply() { appele = true; return "x"; } } },
+    );
+    assert.equal(appele, false);
+    assert.equal((await repo.getReviewById("r-002")).status, "pending");
+  });
 
+  test("« étoiles seules » : le modèle est prévenu qu'il n'y a pas de texte", async () => {
+    repoMod.__resetRepo();
+    const repo = repoMod.getRepo();
     let recu;
     await workerMod.processReviewReplyJob(
-      { reviewId: "r-004" }, // 5 étoiles, comment: null
-      {
-        repo,
-        generator: { async generateReply(ctx) { recu = ctx; return "Merci pour vos 5 étoiles !"; } },
-        publisher: { async publishReviewReply() {} },
-      },
+      { reviewId: "r-004" },
+      { repo, ...boite(), generator: { async generateReply(ctx) { recu = ctx; return "Merci !"; } } },
     );
+    assert.equal(recu.comment, null);
+  });
 
-    assert.equal(recu.comment, null, "le worker transmet l'absence de texte telle quelle");
-    assert.equal((await repo.getReviewById("r-004")).status, "approved");
+  test("e-mail en panne : l'avis repart au passage suivant, sans repayer l'IA", async () => {
+    await clearQueue();
+    repoMod.__resetRepo();
+    const repo = repoMod.getRepo();
+    await assert.rejects(
+      workerMod.processReviewReplyJob(
+        { reviewId: "r-003" },
+        { repo, generator: ecrire("Écrite une fois"), sender: { async send() { throw new Error("panne"); } } },
+      ),
+      /panne/,
+    );
+    assert.ok((await repo.listPendingReviews("g-001")).some((r) => r.id === "r-003"));
+    const { mails, sender } = boite();
+    await workerMod.processReviewReplyJob(
+      { reviewId: "r-003" },
+      { repo, sender, generator: { async generateReply() { throw new Error("payé deux fois"); } } },
+    );
+    assert.match(mails[0].text, /Écrite une fois/);
   });
 });
-
 
 // ---------------------------------------------------------------------------
 describe("Rejeu à délai exponentiel", () => {
@@ -351,41 +303,5 @@ describe("Classification Geo-Grid (règle du Local Pack)", () => {
     assert.equal(summary.amber, 1);
     assert.equal(summary.red, 1);
     assert.equal(summary.bestPosition, 1);
-  });
-});
-
-describe("Le travail de l'IA n'est jamais perdu", () => {
-  test("publication en échec : le brouillon reste enregistré", async () => {
-    // Chaque generation coute un appel OpenAI facture. La jeter parce que la
-    // publication echoue fait repayer au rejeu — constate en production, ou
-    // l'acces Google n'est pas encore accorde et TOUS les avis positifs
-    // echouent a la publication.
-    repoMod.__resetRepo();
-    const repo = repoMod.getRepo();
-
-    await assert.rejects(
-      workerMod.processReviewReplyJob(
-        { reviewId: "r-003" }, // 5 etoiles : passe par la publication
-        {
-          repo,
-          generator: { async generateReply() { return "Merci pour votre confiance !"; } },
-          publisher: {
-            async publishReviewReply() {
-              throw new Error("GOOGLE_BUSINESS_PROFILE_NOT_APPROVED");
-            },
-          },
-        },
-      ),
-      /NOT_APPROVED/,
-    );
-
-    const avis = await repo.getReviewById("r-003");
-    assert.equal(avis.status, "failed", "l'echec doit rester visible");
-    assert.equal(
-      avis.aiReplyDraft,
-      "Merci pour votre confiance !",
-      "le texte genere doit survivre a l'echec de publication",
-    );
-    assert.equal(avis.replyText, null, "mais rien ne doit etre marque comme publie");
   });
 });

@@ -62,8 +62,9 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI}
-      # A mettre a 1 le jour ou Google accepte la demande d'acces. Avant, le
-      # bouton « connecter mon compte Google » reste cache : le quota est a zero.
+      # Qui voit le bouton « connecter mon compte Google ». Des adresses separees
+      # par des virgules : ces comptes-la, pour l'essai. « 1 » : tous, une fois
+      # l'ecran de Google valide. Vide : personne.
       GOOGLE_ACCES_ACCORDE: ${GOOGLE_ACCES_ACCORDE:-}
       # Audits publics avec questions a l'IA, par jour. Environ 0.11 USD chacun.
       AUDIT_IA_PLAFOND_JOUR: ${AUDIT_IA_PLAFOND_JOUR:-30}
@@ -124,7 +125,16 @@ services:
       REDIS_URL: redis://redis:6379
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
-      FAL_KEY: ${FAL_KEY:-}
+      # « Votre OK ? » : l'e-mail au client, et la signature de son lien.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      SESSION_SECRET: ${SESSION_SECRET}
+      # Lues par le meme module que le OK du client, qui nous previent par e-mail.
+      LEGAL_RESPONSABLE: ${LEGAL_RESPONSABLE:-}
+      FACTURATION_RAISON_SOCIALE: ${FACTURATION_RAISON_SOCIALE}
+      FACTURATION_ADRESSE: ${FACTURATION_ADRESSE}
+      FACTURATION_EMAIL: ${FACTURATION_EMAIL}
+      FACTURATION_IDE: ${FACTURATION_IDE:-}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -144,6 +154,10 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
+      # Lecture des avis chez Google et publication des reponses acceptees.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI}
       # Le planificateur envoie lui-même le rappel de fin d'essai — il ne se
       # contente plus de remplir les files. Sans ces variables, l'envoi
       # échouerait en silence, exactement le jour où l'artisan décide s'il paie.

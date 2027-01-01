@@ -33,9 +33,10 @@ export function getReviewReplyQueue(): Queue<ReviewReplyJobData> {
       // prévu (le délai de withBackoff, puis celui de BullMQ par-dessus).
       attempts: 1,
       removeOnComplete: { age: 86_400, count: 1_000 },
-      // Les échecs sont conservés une semaine, pour investigation — un job
-      // supprimé au premier échec ne laisse aucune trace de ce qui a coincé.
-      removeOnFail: { age: 604_800 },
+      // Un échec est effacé, sa trace est dans le journal du worker. Gardé, il
+      // bloquerait l'avis : la file refuse un identifiant déjà présent, et une
+      // panne de dix minutes ferait attendre la réponse une semaine.
+      removeOnFail: true,
     },
   });
   return queue;

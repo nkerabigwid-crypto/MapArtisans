@@ -366,6 +366,9 @@ export interface GoogleProfile {
   keyword: string;
   ai_auto_reply: boolean;
   google_connected: boolean;
+  /** Google nous refuse l'accès : il doit reconnecter. */
+  google_coupe: boolean;
+  google_lus_le: string | null;
   best_rank: number;
 }
 
@@ -436,7 +439,10 @@ export interface Review {
   status: ReviewStatus;
   ai_reply_draft: string;
   reply_text: string | null;
+  /** Vide pour un avis collé à la main. */
   review_date: string;
+  /** Google n'a pas accepté la réponse. */
+  refusee_google?: boolean;
 }
 
 export interface Post {
@@ -517,6 +523,8 @@ export const googleProfile: GoogleProfile = {
   keyword: "Plombier Lyon 3",
   ai_auto_reply: true,
   google_connected: true,
+  google_coupe: false,
+  google_lus_le: null,
   best_rank: 2,
 };
 

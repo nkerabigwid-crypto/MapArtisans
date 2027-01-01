@@ -3,6 +3,7 @@ import { verifySession, sessionCookie } from "@/lib/server/session";
 import {
   ConfigurationGoogleAbsente,
   construireUrlAutorisation,
+  googleOuvert,
   lireConfig,
 } from "@/lib/server/google/oauth";
 import {
@@ -11,6 +12,7 @@ import {
   defiDepuisVerifieur,
   genererEtat,
 } from "@/lib/server/google/etat";
+import { getRepo } from "@/lib/server/repo";
 import { SITE_URL } from "@/lib/site";
 
 /** node:crypto pour l'aléa et le chiffrement de l'état. */
@@ -32,6 +34,11 @@ export async function GET(request: NextRequest) {
   );
   if (!session) {
     return NextResponse.redirect(new URL("/connexion", SITE_URL));
+  }
+
+  // Le bouton n'est montré qu'à qui peut s'en servir ; l'adresse suit la même règle.
+  if (!googleOuvert((await getRepo().findUserById(session.uid))?.email)) {
+    return NextResponse.redirect(new URL("/tableau-de-bord?google=indisponible", SITE_URL));
   }
 
   let config;

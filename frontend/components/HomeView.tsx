@@ -1,3 +1,4 @@
+import ChiffresGoogle from "./ChiffresGoogle";
 import DiagnosticCard from "./DiagnosticCard";
 import GeoGridCard from "./GeoGridCard";
 import MotsCles from "./MotsCles";
@@ -8,6 +9,8 @@ import type { EtatAssistant, EtatVisibiliteIa, SuiviMotCle } from "@/lib/data";
 
 interface HomeViewProps {
   profileId: string;
+  /** Son compte Google est relié : ses appels et ses itinéraires sont lisibles. */
+  googleConnecte: boolean;
   suivi: SuiviMotCle[];
   motsClesMax: number;
   /** `null` si la formule ne comprend pas ce suivi. */
@@ -41,11 +44,12 @@ function evolution(h: SuiviMotCle["historique"]): string {
 /**
  * Accueil : ce qu'il faut corriger sur la fiche, puis la position MESURÉE.
  *
- * Les tuiles « Appels » et « Itinéraires » ont disparu : seul Google connaît ces
- * chiffres, et il ne les donne pas encore. Elles affichaient un exemple.
+ * Appels et itinéraires ne s'affichent qu'une fois son compte Google relié : seul
+ * Google les connaît, et un exemple passerait pour son propre chiffre.
  */
 export default function HomeView({
   profileId,
+  googleConnecte,
   suivi,
   motsClesMax,
   visibiliteIa,
@@ -76,7 +80,9 @@ export default function HomeView({
         </div>
       )}
 
-      <DiagnosticCard profileId={profileId} etat={diagnostic} onDemanderAvis={onDemanderAvis} />
+      <DiagnosticCard key={profileId} profileId={profileId} etat={diagnostic} onDemanderAvis={onDemanderAvis} />
+
+      {googleConnecte && <ChiffresGoogle profileId={profileId} />}
 
       <div className="section-label">Votre position sur Google Maps</div>
 
