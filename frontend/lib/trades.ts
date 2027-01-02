@@ -23,6 +23,8 @@ export interface Trade {
   value: string;
   /** Libellé court pour le bandeau de la page d'accueil. */
   court: string;
+  /** Le même, sur la page d'accueil en anglais. */
+  anglais: string;
   /**
    * Vocabulaire propre au métier, injecté dans le prompt de génération.
    *
@@ -46,42 +48,42 @@ export interface Trade {
 }
 
 export const TRADES: Trade[] = [
-  { label: "Plombier", value: "plombier", court: "Plombier", lexique: "fuite, dépannage, sanitaire, chauffe-eau, canalisation, intervention" },
-  { label: "Électricien", value: "electricien", court: "Électricien", lexique: "tableau électrique, panne, mise aux normes, installation, sécurité" },
-  { label: "Chauffagiste", value: "chauffagiste", court: "Chauffagiste", lexique: "chaudière, entretien, panne de chauffage, radiateur, mise en service" },
-  { label: "Serrurier", value: "serrurier", court: "Serrurier", lexique: "ouverture de porte, cylindre, serrure, urgence, mise en sécurité" },
-  { label: "Menuisier", value: "menuisier", court: "Menuisier", lexique: "sur-mesure, pose, bois, agencement, finition" },
-  { label: "Peintre en bâtiment", value: "peintre", court: "Peintre", lexique: "chantier, finition, peinture, préparation des supports, propreté" },
-  { label: "Maçon", value: "macon", court: "Maçon", lexique: "chantier, gros oeuvre, dalle, mur, terrassement" },
-  { label: "Couvreur", value: "couvreur", court: "Couvreur", lexique: "toiture, étanchéité, tuiles, gouttière, isolation" },
-  { label: "Vitrier", value: "vitrier", court: "Vitrier", lexique: "vitrage, remplacement, double vitrage, urgence, mise en sécurité" },
-  { label: "Carreleur", value: "carreleur", court: "Carreleur", lexique: "pose, carrelage, faïence, joints, finition" },
+  { label: "Plombier", value: "plombier", court: "Plombier", anglais: "Plumber", lexique: "fuite, dépannage, sanitaire, chauffe-eau, canalisation, intervention" },
+  { label: "Électricien", value: "electricien", court: "Électricien", anglais: "Electrician", lexique: "tableau électrique, panne, mise aux normes, installation, sécurité" },
+  { label: "Chauffagiste", value: "chauffagiste", court: "Chauffagiste", anglais: "Heating engineer", lexique: "chaudière, entretien, panne de chauffage, radiateur, mise en service" },
+  { label: "Serrurier", value: "serrurier", court: "Serrurier", anglais: "Locksmith", lexique: "ouverture de porte, cylindre, serrure, urgence, mise en sécurité" },
+  { label: "Menuisier", value: "menuisier", court: "Menuisier", anglais: "Carpenter", lexique: "sur-mesure, pose, bois, agencement, finition" },
+  { label: "Peintre en bâtiment", value: "peintre", court: "Peintre", anglais: "Painter", lexique: "chantier, finition, peinture, préparation des supports, propreté" },
+  { label: "Maçon", value: "macon", court: "Maçon", anglais: "Builder", lexique: "chantier, gros oeuvre, dalle, mur, terrassement" },
+  { label: "Couvreur", value: "couvreur", court: "Couvreur", anglais: "Roofer", lexique: "toiture, étanchéité, tuiles, gouttière, isolation" },
+  { label: "Vitrier", value: "vitrier", court: "Vitrier", anglais: "Glazier", lexique: "vitrage, remplacement, double vitrage, urgence, mise en sécurité" },
+  { label: "Carreleur", value: "carreleur", court: "Carreleur", anglais: "Tiler", lexique: "pose, carrelage, faïence, joints, finition" },
   // --- Transport de personnes.
-  { label: "Taxi", value: "taxi", court: "Taxi", lexique: "course, trajet, ponctualité, confort du véhicule, gare, aéroport, chauffeur" },
-  { label: "Chauffeur VTC", value: "vtc", recherche: "taxi", court: "VTC", lexique: "course, réservation, ponctualité, confort, chauffeur, trajet" },
-  { label: "Transfert aéroport", value: "transfert_aeroport", recherche: "taxi aéroport", court: "Transfert", lexique: "transfert, vol, ponctualité, bagages, aéroport, prise en charge" },
+  { label: "Taxi", value: "taxi", court: "Taxi", anglais: "Taxi", lexique: "course, trajet, ponctualité, confort du véhicule, gare, aéroport, chauffeur" },
+  { label: "Chauffeur VTC", value: "vtc", recherche: "taxi", court: "VTC", anglais: "Private driver", lexique: "course, réservation, ponctualité, confort, chauffeur, trajet" },
+  { label: "Transfert aéroport", value: "transfert_aeroport", recherche: "taxi aéroport", court: "Transfert", anglais: "Airport transfer", lexique: "transfert, vol, ponctualité, bagages, aéroport, prise en charge" },
   // --- Automobile.
-  { label: "Garage automobile", value: "garage", court: "Garage", lexique: "atelier, réparation, entretien, révision, mécanique, diagnostic, véhicule" },
-  { label: "Carrosserie", value: "carrosserie", court: "Carrosserie", lexique: "carrosserie, peinture, réparation, sinistre, remise en état, véhicule" },
-  { label: "Dépannage / remorquage", value: "depannage_auto", recherche: "dépannage voiture", court: "Dépannage", lexique: "dépannage, remorquage, panne, prise en charge, rapidité" },
+  { label: "Garage automobile", value: "garage", court: "Garage", anglais: "Garage", lexique: "atelier, réparation, entretien, révision, mécanique, diagnostic, véhicule" },
+  { label: "Carrosserie", value: "carrosserie", court: "Carrosserie", anglais: "Body shop", lexique: "carrosserie, peinture, réparation, sinistre, remise en état, véhicule" },
+  { label: "Dépannage / remorquage", value: "depannage_auto", recherche: "dépannage voiture", court: "Dépannage", anglais: "Breakdown service", lexique: "dépannage, remorquage, panne, prise en charge, rapidité" },
   // --- Services de proximité.
-  { label: "Coiffeur", value: "coiffeur", court: "Coiffeur", lexique: "salon, coupe, coloration, rendez-vous, conseil, accueil" },
-  { label: "Barbier", value: "barbier", court: "Barbier", lexique: "salon, barbe, coupe, rasage, rendez-vous, accueil" },
-  { label: "Institut de beauté", value: "institut_beaute", recherche: "institut de beauté", court: "Esthétique", lexique: "institut, soin, rendez-vous, accueil, détente" },
+  { label: "Coiffeur", value: "coiffeur", court: "Coiffeur", anglais: "Hairdresser", lexique: "salon, coupe, coloration, rendez-vous, conseil, accueil" },
+  { label: "Barbier", value: "barbier", court: "Barbier", anglais: "Barber", lexique: "salon, barbe, coupe, rasage, rendez-vous, accueil" },
+  { label: "Institut de beauté", value: "institut_beaute", recherche: "institut de beauté", court: "Esthétique", anglais: "Beauty salon", lexique: "institut, soin, rendez-vous, accueil, détente" },
   // --- Commerces et services. Ajoutés le 30 décembre 2026 : l'accueil s'adresse
   // désormais à tous les métiers locaux, la liste doit suivre. Les professions de
   // santé n'y sont PAS : écrire à un patient pour lui demander un avis révèle
   // qu'il a consulté, et touche au secret professionnel.
-  { label: "Restaurant / café", value: "restaurant", court: "Restaurant", lexique: "table, carte, plats, service, accueil, cuisine, terrasse" },
-  { label: "Boulangerie", value: "boulangerie", court: "Boulangerie", lexique: "pain, pâtisserie, fournée, vitrine, accueil, artisanal" },
-  { label: "Hôtel / chambres d'hôtes", value: "hotel", court: "Hôtel", lexique: "séjour, chambre, petit-déjeuner, accueil, calme, réception" },
-  { label: "Fleuriste", value: "fleuriste", court: "Fleuriste", lexique: "bouquet, composition, fraîcheur, livraison, conseil" },
-  { label: "Nettoyage", value: "nettoyage", recherche: "entreprise de nettoyage", court: "Nettoyage", lexique: "nettoyage, propreté, bureaux, fin de bail, équipe, soin" },
-  { label: "Paysagiste / jardinier", value: "paysagiste", recherche: "jardinier", court: "Paysagiste", lexique: "jardin, taille, tonte, plantation, entretien, aménagement" },
-  { label: "Déménagement", value: "demenagement", recherche: "déménageur", court: "Déménagement", lexique: "déménagement, emballage, transport, équipe, ponctualité, soin" },
-  { label: "Photographe", value: "photographe", court: "Photographe", lexique: "séance, portrait, reportage, retouche, lumière" },
-  { label: "Auto-école", value: "auto_ecole", court: "Auto-école", lexique: "leçon, conduite, permis, moniteur, examen, patience" },
-  { label: "Autre", value: "autre", court: "Autre", lexique: "prestation, intervention, accompagnement" },
+  { label: "Restaurant / café", value: "restaurant", court: "Restaurant", anglais: "Restaurant", lexique: "table, carte, plats, service, accueil, cuisine, terrasse" },
+  { label: "Boulangerie", value: "boulangerie", court: "Boulangerie", anglais: "Bakery", lexique: "pain, pâtisserie, fournée, vitrine, accueil, artisanal" },
+  { label: "Hôtel / chambres d'hôtes", value: "hotel", court: "Hôtel", anglais: "Hotel", lexique: "séjour, chambre, petit-déjeuner, accueil, calme, réception" },
+  { label: "Fleuriste", value: "fleuriste", court: "Fleuriste", anglais: "Florist", lexique: "bouquet, composition, fraîcheur, livraison, conseil" },
+  { label: "Nettoyage", value: "nettoyage", recherche: "entreprise de nettoyage", court: "Nettoyage", anglais: "Cleaning", lexique: "nettoyage, propreté, bureaux, fin de bail, équipe, soin" },
+  { label: "Paysagiste / jardinier", value: "paysagiste", recherche: "jardinier", court: "Paysagiste", anglais: "Gardener", lexique: "jardin, taille, tonte, plantation, entretien, aménagement" },
+  { label: "Déménagement", value: "demenagement", recherche: "déménageur", court: "Déménagement", anglais: "Movers", lexique: "déménagement, emballage, transport, équipe, ponctualité, soin" },
+  { label: "Photographe", value: "photographe", court: "Photographe", anglais: "Photographer", lexique: "séance, portrait, reportage, retouche, lumière" },
+  { label: "Auto-école", value: "auto_ecole", court: "Auto-école", anglais: "Driving school", lexique: "leçon, conduite, permis, moniteur, examen, patience" },
+  { label: "Autre", value: "autre", court: "Autre", anglais: "Other", lexique: "prestation, intervention, accompagnement" },
 ];
 
 /** Libellés courts pour le bandeau défilant de la page d'accueil. */

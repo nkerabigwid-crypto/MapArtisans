@@ -1,5 +1,23 @@
 import { PLANS } from "@/lib/data";
+import { adresse, type Langue } from "@/lib/langue";
 import { SITE_URL } from "@/lib/site";
+import { texteFormule } from "@/lib/textes/formules";
+
+const TEXTES = {
+  fr: {
+    langue: "fr-CH",
+    description:
+      "Référencement local (SEO local) sur Google Maps pour tous les métiers locaux : demandes d'avis par " +
+      "SMS aux clients servis, publications préparées chaque semaine, suivi de position " +
+      "quartier par quartier.",
+  },
+  en: {
+    langue: "en",
+    description:
+      "Local SEO on Google Maps for every local trade: review requests by text message to the " +
+      "customers served, posts prepared every week, position tracked area by area.",
+  },
+};
 
 /**
  * Données structurées de la page d'accueil.
@@ -21,7 +39,9 @@ import { SITE_URL } from "@/lib/site";
  * prix affiché et le prix déclaré à Google est exactement le genre d'erreur
  * qu'aucun test ne rattrape et qu'un client remarque.
  */
-export function donneesAccueil() {
+export function donneesAccueil(langue: Langue) {
+  const t = TEXTES[langue];
+  const page = langue === "fr" ? SITE_URL : `${SITE_URL}${adresse("/", langue)}`;
   const editeur = {
     "@type": "Organization",
     "@id": `${SITE_URL}/#organisation`,
@@ -51,7 +71,7 @@ export function donneesAccueil() {
         "@id": `${SITE_URL}/#site`,
         url: SITE_URL,
         name: "MapArtisans",
-        inLanguage: "fr-CH",
+        inLanguage: ["fr-CH", "en"],
         publisher: { "@id": `${SITE_URL}/#organisation` },
       },
       {
@@ -65,16 +85,13 @@ export function donneesAccueil() {
         name: "MapArtisans",
         applicationCategory: "BusinessApplication",
         operatingSystem: "Web",
-        inLanguage: "fr-CH",
-        url: SITE_URL,
+        inLanguage: t.langue,
+        url: page,
         publisher: { "@id": `${SITE_URL}/#organisation` },
-        description:
-          "Référencement local (SEO local) sur Google Maps pour tous les métiers locaux : demandes d'avis par " +
-          "SMS aux clients servis, publications préparées chaque semaine, suivi de position " +
-          "quartier par quartier.",
+        description: t.description,
         offers: PLANS.map((p) => ({
           "@type": "Offer",
-          name: p.name,
+          name: texteFormule(p.id, langue).name,
           price: String(p.amount),
           priceCurrency: "CHF",
           // Sans cette unité, Google lit « 49 CHF » comme un achat unique.
@@ -85,7 +102,7 @@ export function donneesAccueil() {
             billingIncrement: 1,
             unitCode: "MON",
           },
-          url: `${SITE_URL}/#tarifs`,
+          url: langue === "fr" ? `${SITE_URL}/#tarifs` : `${page}#tarifs`,
           availability: "https://schema.org/InStock",
         })),
       },

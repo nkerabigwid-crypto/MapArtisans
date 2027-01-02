@@ -2,6 +2,9 @@ import Bandeau from "@/components/Bandeau";
 import EntetePublic from "@/components/EntetePublic";
 import PiedDePage from "@/components/PiedDePage";
 import { SearchIcon } from "@/components/icons";
+import { insecables } from "@/lib/format";
+import type { Langue } from "@/lib/langue";
+import { AUDIT } from "@/lib/textes/audit";
 
 /**
  * Le formulaire d'entrée de l'audit public.
@@ -29,32 +32,35 @@ export default function FormulaireAudit({
   ville = "",
   metier = "",
   erreur,
+  langue,
 }: {
   nom?: string;
   ville?: string;
   metier?: string;
   erreur?: string;
+  langue: Langue;
 }) {
+  const t = AUDIT[langue].formulaire;
   return (
     <div className="lp">
-    <EntetePublic />
+    <EntetePublic page="/audit" langue={langue} />
     <main className="audit">
       <Bandeau
         page
         icone={<SearchIcon />}
-        etiquette="Audit SEO local et Google Maps"
-        titre="Où vous trouve-t-on, quartier par quartier&nbsp;?"
-        texte="Gratuit, sans compte. Votre position mesurée en direct sur Google, puis trois questions posées à l'IA."
+        etiquette={t.etiquette}
+        titre={insecables(t.titre)}
+        texte={t.texte}
       />
 
       {erreur ? (
         <p className="ob-erreur" role="alert">
-          {erreur}
+          {insecables(erreur)}
         </p>
       ) : null}
 
       <form method="get" className="card da-form">
-          <label className="field-label" htmlFor="nom">Nom de votre entreprise</label>
+          <label className="field-label" htmlFor="nom">{t.nom}</label>
           <input
             id="nom"
             className="field-control"
@@ -65,18 +71,18 @@ export default function FormulaireAudit({
             autoComplete="organization"
           />
 
-          <label className="field-label" htmlFor="ville">Ville</label>
+          <label className="field-label" htmlFor="ville">{t.ville}</label>
           <input
             id="ville"
             className="field-control"
             name="ville"
             required
             defaultValue={ville}
-            placeholder="Genève"
+            placeholder={t.villeExemple}
             autoComplete="address-level2"
           />
 
-          <label className="field-label" htmlFor="metier">Votre métier</label>
+          <label className="field-label" htmlFor="metier">{t.metier}</label>
           <input
             id="metier"
             className="field-control"
@@ -84,7 +90,7 @@ export default function FormulaireAudit({
             required
             maxLength={50}
             defaultValue={metier}
-            placeholder="plombier"
+            placeholder={t.metierExemple}
           />
           {/* Le métier importe plus que le nom : personne ne cherche une
               entreprise par sa raison sociale, on cherche un métier près de
@@ -92,16 +98,13 @@ export default function FormulaireAudit({
               premier mot du nom. */}
 
         <button type="submit" className="btn">
-          Voir ma position
+          {t.bouton}
         </button>
       </form>
 
-      <p className="audit-legal">
-        Seul Google décide du classement&nbsp;: personne ne peut vous garantir une place. Ce relevé
-        mesure votre position aujourd&apos;hui.
-      </p>
+      <p className="audit-legal">{insecables(t.mention)}</p>
     </main>
-    <PiedDePage />
+    <PiedDePage langue={langue} />
     </div>
   );
 }

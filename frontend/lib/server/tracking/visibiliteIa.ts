@@ -2,6 +2,8 @@
 // lib/server/ — voir la note détaillée dans queue/connection.ts.
 import { getRedisConnection } from "@/lib/server/queue/connection";
 import { permisAujourdhui } from "@/lib/server/quotaJour";
+import type { Langue } from "@/lib/langue";
+import { TRADES } from "@/lib/trades";
 
 /**
  * « Et l'IA, parle-t-elle de vous ? »
@@ -46,9 +48,16 @@ export function nettoyerSaisie(brut: string): string {
 }
 
 /** Trois formulations : une seule réponse d'IA varie trop pour vouloir dire quelque chose. */
-export function questionsIa(metier: string, ville: string): string[] {
+export function questionsIa(metier: string, ville: string, langue: Langue = "fr"): string[] {
   const m = nettoyerSaisie(metier).toLowerCase();
   const v = nettoyerSaisie(ville);
+  if (langue === "en") {
+    return [
+      `I'm looking for a professional in ${v}: ${m}. Who do you recommend?`,
+      `I need this service quickly in ${v}: ${m}. Who should I call?`,
+      `What are the best businesses in ${v} for: ${m}?`,
+    ];
+  }
   return [
     `Je cherche un professionnel à ${v} : ${m}. Qui me conseilles-tu ?`,
     `J'ai besoin rapidement de ce service à ${v} : ${m}. Qui appeler ?`,
@@ -93,6 +102,25 @@ export function formesDuNom(nom: string, metier: string, ville: string): string[
   const sansVille = entier.split(" ").filter((m) => !mots.includes(m)).join(" ");
   const formes = [entier, sansForme(nom.split(/[,|:(–—]| - /)[0]), sansVille];
   return [...new Set(formes)].filter((f) => f.length >= 4 && distinctif(f));
+}
+
+/**
+ * Le métier et la ville dans les DEUX langues, pour un audit demandé en anglais.
+ *
+ * « plumber » et « Geneva » ne reconnaissent pas « Plombier Genève » : ce nom
+ * générique passerait pour un vrai nom, et une entreprise « Dupont Genève » ne
+ * serait jamais reconnue sous « Dupont » seul. La ville vient de l'adresse Google.
+ */
+export function enDeuxLangues(
+  metier: string,
+  ville: string,
+  adresse: string | null,
+): { metier: string; ville: string } {
+  const commune = adresse?.match(/\b\d{4,5}\s+([^,\d]+)/)?.[1] ?? "";
+  return {
+    metier: [metier, ...TRADES.map((t) => `${t.label} ${t.court} ${t.anglais}`)].join(" "),
+    ville: `${ville} ${commune}`,
+  };
 }
 
 export function estCite(texte: string, formes: string[]): boolean {
@@ -161,12 +189,12 @@ const poserOpenAi: PoserQuestion = async (question, ville, pays) => {
  * Les trois ou rien : « citée 0 fois sur 1 » passerait pour un vrai résultat.
  */
 export async function interrogerIa(
-  demande: { metier: string; ville: string; pays?: string; formes: string[] },
+  demande: { metier: string; ville: string; pays?: string; formes: string[]; langue?: Langue },
   poser: PoserQuestion = poserOpenAi,
 ): Promise<ReponseIa[]> {
   const ville = nettoyerSaisie(demande.ville);
   return Promise.all(
-    questionsIa(demande.metier, demande.ville).map(async (question) => ({
+    questionsIa(demande.metier, demande.ville, demande.langue).map(async (question) => ({
       question,
       cite: estCite(await poser(question, ville, demande.pays ?? "CH"), demande.formes),
     })),
@@ -179,18 +207,29 @@ function plafondDuJour(): number {
 }
 
 export async function mesurerVisibiliteIa(
-  demande: { placeId: string; nom: string; metier: string; ville: string },
+  demande: {
+    placeId: string;
+    nom: string;
+    metier: string;
+    ville: string;
+    adresse?: string | null;
+    langue?: Langue;
+  },
   deps: {
     redis?: Pick<ReturnType<typeof getRedisConnection>, "get" | "set" | "incr" | "expire">;
     poser?: PoserQuestion;
   } = {},
 ): Promise<ResultatIa> {
-  const formes = formesDuNom(demande.nom, demande.metier, demande.ville);
+  const anglais = demande.langue === "en";
+  const mots = anglais
+    ? enDeuxLangues(demande.metier, demande.ville, demande.adresse ?? null)
+    : demande;
+  const formes = formesDuNom(demande.nom, mots.metier, mots.ville);
   if (formes.length === 0) return { mesure: false, raison: "nom-generique" };
 
   try {
     const redis = deps.redis ?? getRedisConnection();
-    const cle = `audit:ia:${demande.placeId}|${aplatir(demande.metier)}|${aplatir(demande.ville)}`;
+    const cle = `audit:ia:${demande.placeId}|${aplatir(demande.metier)}|${aplatir(demande.ville)}${anglais ? "|en" : ""}`;
     const enCache = await redis.get(cle);
     if (enCache) return JSON.parse(enCache) as ResultatIa;
 

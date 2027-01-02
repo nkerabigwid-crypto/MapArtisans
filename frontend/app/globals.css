@@ -1912,6 +1912,8 @@ a:focus-visible, .lp-btn:focus-visible, .lp-nav-cta:focus-visible {
   text-decoration: none; display: inline-flex; align-items: center; min-height: 44px;
 }
 .lp-nav-login:hover { color: var(--accent); }
+/* Un doigt doit pouvoir viser deux lettres. */
+.lp-nav-langue { min-width: 44px; justify-content: center; }
 /* Sous 900px la navigation centrale disparaît : l'artisan arrive du mobile,
    et trois liens tassés y valent moins qu'un bouton d'action lisible. */
 @media (max-width: 900px) { .lp-nav-links { display: none; } }
@@ -3326,9 +3328,14 @@ a.dg-tuile { text-decoration: none; }
 /* Le logo, « Connexion » et « Essai gratuit » tiennent sur 320 px. */
 @media (max-width: 380px) {
   .lp-nav-inner { gap: 0.5rem; padding-left: 0.7rem; }
-  .lp-nav-actions { gap: 0.5rem; }
+  .lp-nav-actions { gap: 0.25rem; }
+  .lp-nav-langue { min-width: 32px; }
+  .lp-nav-login + .lp-nav-cta { margin-left: 0.25rem; }
   .lp-nav .logo { font-size: 1rem; }
   .lp-nav-login { font-size: 1rem; }
   .lp-nav-cta { padding: 0.6rem 0.8rem; font-size: 1rem; }
   .lp-shimmer { font-size: 1.1rem; }
 }
+/* « Connexion » et « Essai gratuit » sont plus longs qu'en anglais : sous 350 px,
+   « EN » n'a plus de place. */
+@media (max-width: 350px) { .lp-nav-langue[hreflang="en"] { display: none; } }

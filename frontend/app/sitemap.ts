@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
+import { adresse, versions, type PageTraduite } from "@/lib/langue";
 
 /**
  * Plan du site.
@@ -11,9 +12,27 @@ import { SITE_URL } from "@/lib/site";
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const maintenant = new Date();
+  const url = (chemin: string) => (chemin === "/" ? SITE_URL : `${SITE_URL}${chemin}`);
+  /** La page et sa traduction, chacune désignant l'autre. */
+  const deuxLangues = (
+    page: PageTraduite,
+    changeFrequency: "weekly" | "monthly",
+    priority: number,
+  ): MetadataRoute.Sitemap =>
+    (["fr", "en"] as const).map((langue) => ({
+      url: url(adresse(page, langue)),
+      lastModified: maintenant,
+      changeFrequency,
+      priority,
+      alternates: {
+        languages: Object.fromEntries(
+          Object.entries(versions(page, langue).languages).map(([l, c]) => [l, url(c)]),
+        ),
+      },
+    }));
   return [
-    { url: SITE_URL, lastModified: maintenant, changeFrequency: "weekly", priority: 1 },
+    ...deuxLangues("/", "weekly", 1),
     { url: `${SITE_URL}/questions`, lastModified: maintenant, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${SITE_URL}/audit`, lastModified: maintenant, changeFrequency: "monthly", priority: 0.6 },
+    ...deuxLangues("/audit", "monthly", 0.6),
   ];
 }

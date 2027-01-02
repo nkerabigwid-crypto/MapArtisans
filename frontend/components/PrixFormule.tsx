@@ -6,6 +6,26 @@ import {
   type Periode,
   type Plan,
 } from "@/lib/data";
+import type { Langue } from "@/lib/langue";
+
+const TEXTES = {
+  fr: {
+    parAn: (mois: string) => `par an, soit ${mois} CHF par mois`,
+    economie: (chf: string) => `${chf} CHF d'économie`,
+    parMois: "par mois, sans engagement",
+    choix: "Payer au mois ou à l'année",
+    mois: "Au mois",
+    an: `À l'année, -${REMISE_ANNUELLE} %`,
+  },
+  en: {
+    parAn: (mois: string) => `per year, that is ${mois} CHF per month`,
+    economie: (chf: string) => `You save ${chf} CHF`,
+    parMois: "per month, no commitment",
+    choix: "Pay monthly or yearly",
+    mois: "Monthly",
+    an: `Yearly, -${REMISE_ANNUELLE}%`,
+  },
+};
 
 /**
  * Le prix d'une formule, et le choix entre mois et année.
@@ -17,11 +37,14 @@ export function PrixFormule({
   plan,
   periode,
   className,
+  langue = "fr",
 }: {
   plan: Plan;
   periode: Periode;
   className: string;
+  langue?: Langue;
 }) {
+  const t = TEXTES[langue];
   // À l'année, le grand chiffre est ce qui sera débité, pas sa part mensuelle.
   const prix = prixCentimes(plan, periode);
   return (
@@ -30,14 +53,14 @@ export function PrixFormule({
       {periode === "an" ? (
         <>
           <span className="plan-per">
-            par an, soit {formatPrix(prixParMoisCentimes(plan, "an"))} CHF par mois
+            {t.parAn(formatPrix(prixParMoisCentimes(plan, "an")))}
           </span>
           <span className="plan-per plan-economie">
-            {formatPrix(plan.amount * 1200 - prix)} CHF d&apos;économie
+            {t.economie(formatPrix(plan.amount * 1200 - prix))}
           </span>
         </>
       ) : (
-        <span className="plan-per">par mois, sans engagement</span>
+        <span className="plan-per">{t.parMois}</span>
       )}
     </div>
   );
@@ -46,15 +69,18 @@ export function PrixFormule({
 export function ChoixPeriode({
   periode,
   onChange,
+  langue = "fr",
 }: {
   periode: Periode;
   onChange: (p: Periode) => void;
+  langue?: Langue;
 }) {
+  const t = TEXTES[langue];
   return (
-    <div className="choix-periode" role="group" aria-label="Payer au mois ou à l'année">
+    <div className="choix-periode" role="group" aria-label={t.choix}>
       {(["mois", "an"] as const).map((p) => (
         <button key={p} type="button" aria-pressed={periode === p} onClick={() => onChange(p)}>
-          {p === "mois" ? "Au mois" : `À l'année, -${REMISE_ANNUELLE} %`}
+          {t[p]}
         </button>
       ))}
     </div>

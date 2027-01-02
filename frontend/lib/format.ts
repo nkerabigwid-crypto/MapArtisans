@@ -1,3 +1,5 @@
+import type { Langue } from "@/lib/langue";
+
 /**
  * Formatages partagés.
  *
@@ -21,6 +23,17 @@
 export function ordinalFr(position: number | null): string {
   if (position === null) return "—";
   return position === 1 ? "1re" : `${position}e`;
+}
+
+/** « 1st », « 2nd », « 3rd », « 4th », et « 11th » à « 13th ». */
+export function ordinalEn(position: number | null): string {
+  if (position === null) return "—";
+  const fin = position % 100 >= 11 && position % 100 <= 13 ? 0 : position % 10;
+  return `${position}${["th", "st", "nd", "rd"][fin] ?? "th"}`;
+}
+
+export function ordinal(position: number | null, langue: Langue): string {
+  return langue === "en" ? ordinalEn(position) : ordinalFr(position);
 }
 
 /**

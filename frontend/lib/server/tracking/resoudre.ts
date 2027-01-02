@@ -43,12 +43,16 @@ export interface EtablissementResolu {
 }
 
 export class EtablissementIntrouvable extends Error {
+  /** Ce qui a été cherché : la page anglaise écrit sa propre phrase. */
+  readonly requete: string;
+
   constructor(requete: string) {
     super(
       `Aucun établissement trouvé pour « ${requete} ». Vérifiez l'orthographe ` +
         "du nom et la ville, ou que la fiche est bien publiée sur Google.",
     );
     this.name = "EtablissementIntrouvable";
+    this.requete = requete;
   }
 }
 
