@@ -34,6 +34,18 @@ export default async function PageAccord({ params }: { params: Promise<{ jeton: 
       </PageClient>
     );
   }
+  if (avis.disparuLe) {
+    return (
+      <PageClient>
+        <Bandeau
+          page
+          icone={<StarIcon />}
+          titre="Cet avis n'est plus sur Google"
+          texte="Il n'y a plus rien à répondre."
+        />
+      </PageClient>
+    );
+  }
   const auteur = avis.reviewerName ?? "Client Google";
   return (
     <PageClient>

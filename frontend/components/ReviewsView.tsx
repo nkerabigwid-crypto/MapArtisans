@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import type { GoogleProfile, Review, ReviewStatus } from "@/lib/data";
+import type { AvisDisparu, GoogleProfile, Review, ReviewStatus } from "@/lib/data";
 import Bandeau, { Etapes } from "./Bandeau";
 import { StarIcon } from "./icons";
 
 interface ReviewsViewProps {
   reviews: Review[];
+  disparus: AvisDisparu[];
   profileId: string;
   onOpenReview: (id: string) => void;
   /** Relit les données du serveur. */
@@ -79,10 +80,18 @@ function resume(reviews: Review[], geres: boolean): { titre: string; texte: stri
   };
 }
 
+const jour = (iso: string) =>
+  new Date(iso).toLocaleDateString("fr-CH", {
+    timeZone: "Europe/Zurich",
+    day: "numeric",
+    month: "long",
+  });
+
 const etoiles = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
 
 export default function ReviewsView({
   reviews,
+  disparus,
   profileId,
   onOpenReview,
   onChange,
@@ -183,6 +192,30 @@ export default function ReviewsView({
                 </button>
               ))
             )}
+          </div>
+        </>
+      )}
+
+      {disparus.length > 0 && (
+        <>
+          <div className="section-label">Disparus de Google</div>
+          <div className="card">
+            <p className="as-aide">
+              Google ne dit pas pourquoi&nbsp;: il les a retirés pour ses règles, ou leur auteur les
+              a effacés. Notre copie disparaît au bout d&apos;un mois au plus.
+            </p>
+            {disparus.map((r) => (
+              <div key={r.id} className="review-item review-item--lu">
+                <span className="avis-haut">
+                  <span className="stars" role="img" aria-label={`${r.rating} étoiles sur 5`}>
+                    {etoiles(r.rating)}
+                  </span>
+                  <span className="badge warn">Depuis le {jour(r.disparu_le)}</span>
+                </span>
+                <span className="avis-nom">{r.reviewer_name}</span>
+                {r.comment && <span className="excerpt">{r.comment}</span>}
+              </div>
+            ))}
           </div>
         </>
       )}

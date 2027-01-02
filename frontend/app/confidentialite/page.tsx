@@ -58,7 +58,8 @@ export default function ConfidentialitePage() {
         fiche, et les appels, itinéraires, clics et vues que Google y compte, par son accès
         officiel. Nous n&apos;y publions que les réponses que vous avez acceptées. L&apos;avis est
         transmis à OpenAI pour écrire la réponse, et à personne d&apos;autre. Les chiffres ne sont
-        pas enregistrés&nbsp;; un avis que nous ne relisons plus est effacé sous trente jours. Vous
+        pas enregistrés&nbsp;; un avis que nous ne relisons plus est effacé sous trente jours, et
+        s&apos;il a disparu de Google, vous en êtes prévenu entre-temps. Vous
         déconnectez votre compte dans les réglages&nbsp;: l&apos;accès est rendu à Google et les avis
         lus sont effacés aussitôt.
       </p>

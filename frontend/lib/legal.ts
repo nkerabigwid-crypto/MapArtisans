@@ -118,4 +118,4 @@ export const CONSERVATION = [
 ];
 
 /** Date de dernière révision, affichée en bas des pages légales. */
-export const DERNIERE_REVISION = "30 décembre 2026";
+export const DERNIERE_REVISION = "2 janvier 2027";

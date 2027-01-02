@@ -445,6 +445,16 @@ export interface Review {
   refusee_google?: boolean;
 }
 
+/** Il n'est plus sur Google : à lire seulement, sans réponse possible. */
+export interface AvisDisparu {
+  id: string;
+  reviewer_name: string;
+  rating: 1 | 2 | 3 | 4 | 5;
+  comment: string;
+  /** Première lecture où il manquait. */
+  disparu_le: string;
+}
+
 export interface Post {
   id: string;
   content: string;

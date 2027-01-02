@@ -143,15 +143,27 @@ export type ChampsAvis = Pick<
   ReviewRecord,
   | "googleReviewId" | "reviewerName" | "rating" | "comment" | "aiReplyDraft" | "replyText" | "status"
   | "demandeLe" | "accordLe" | "refusLe" | "avisLe" | "envoyeeLe" | "refuseeGoogleLe"
+  | "disparuLe" | "disparuAnnonceLe"
 >;
 
 export interface Fusion {
   nouveaux: ChampsAvis[];
   /** Seulement ceux qui changent : un OK donné pendant la lecture n'est pas écrasé. */
   changes: (ChampsAvis & { id: string })[];
-  /** Google ne les a plus : leur auteur les a retirés. */
+  /** Google ne les a plus : il les a retirés, ou leur auteur. Il ne dit pas lequel. */
   disparus: string[];
+  /** Lus avec un autre compte Google : les mêmes reviennent sous d'autres noms. */
+  perimes: string[];
 }
+
+/** Une lecture peut se tromper : on n'annonce qu'après un jour entier d'absence. */
+const ABSENCE_MS = 24 * 3600 * 1000;
+
+/** `luLe` : dernière lecture réussie. Sans elle, l'absence n'a pas été revue. */
+export const disparitionConfirmee = (
+  a: { disparuLe?: Date | null },
+  luLe: Date | null | undefined,
+): boolean => Boolean(a.disparuLe && luLe && luLe.getTime() - a.disparuLe.getTime() >= ABSENCE_MS);
 
 /** Délai laissé à Google pour montrer une réponse qu'il vient de recevoir. */
 const PROPAGATION_MS = 24 * 3600 * 1000;
@@ -174,6 +186,8 @@ function champs(a: AvisGoogle, avant: ReviewRecord | null, maintenant: Date): Ch
     refusLe: memeAvis ? (avant?.refusLe ?? null) : null,
     envoyeeLe: memeAvis ? (avant?.envoyeeLe ?? null) : null,
     refuseeGoogleLe: memeAvis ? (avant?.refuseeGoogleLe ?? null) : null,
+    disparuLe: null,
+    disparuAnnonceLe: null,
   };
   if (a.reponse?.etat === "en_ligne") {
     return { ...c, status: "approved", replyText: a.reponse.texte, refuseeGoogleLe: null };
@@ -216,16 +230,20 @@ const egal = (a: unknown, b: unknown) =>
  *
  * Un avis collé à la main avant la connexion est le même que celui de Google :
  * il le rejoint, avec sa réponse, au lieu d'apparaître deux fois.
+ *
+ * `connus` compte les disparus : un avis que Google remet retrouve sa réponse.
+ * `lieu` est l'établissement lu (`accounts/…/locations/…`).
  */
 export function fusionner(
   connus: ReviewRecord[],
   lus: AvisGoogle[],
   complet: boolean,
+  lieu: string,
   maintenant = new Date(),
 ): Fusion {
   const parNom = new Map(connus.map((c) => [c.googleReviewId, c]));
   const saisis = connus.filter((c) => !deGoogle(c));
-  const f: Fusion = { nouveaux: [], changes: [], disparus: [] };
+  const f: Fusion = { nouveaux: [], changes: [], disparus: [], perimes: [] };
   const vus = new Set<string>();
 
   for (const a of lus) {
@@ -249,7 +267,12 @@ export function fusionner(
       f.changes.push({ ...c, id: avant.id });
     }
   }
-  if (complet) f.disparus = connus.filter((c) => deGoogle(c) && !vus.has(c.id)).map((c) => c.id);
+  if (!complet) return f;
+  for (const c of connus) {
+    if (!deGoogle(c) || vus.has(c.id)) continue;
+    if (!c.googleReviewId.startsWith(`${lieu}/`)) f.perimes.push(c.id);
+    else if (!c.disparuLe) f.disparus.push(c.id);
+  }
   return f;
 }
 

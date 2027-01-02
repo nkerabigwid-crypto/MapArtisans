@@ -530,6 +530,10 @@ dl.stat-row { margin: 0; }
   color: inherit;
 }
 .review-item:last-child { border-bottom: none; }
+/* Disparu de Google : rien à ouvrir. */
+.review-item--lu { cursor: default; }
+.app .review-item.review-item--lu .excerpt { display: block; overflow: visible; -webkit-line-clamp: none; }
+.app .as-aide + .review-item--lu { margin-top: 0.6rem; }
 .review-item .stars { font-size: 0.95rem; letter-spacing: 0.05em; color: var(--accent); }
 .review-item .meta { display: flex; flex-direction: column; gap: 0.15rem; flex: 1; min-width: 0; }
 .review-item .excerpt { font-size: var(--t-sm); color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

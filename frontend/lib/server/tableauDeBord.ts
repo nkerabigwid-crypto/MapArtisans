@@ -9,10 +9,12 @@ import { resolveTradeOrDefault } from "@/lib/trades";
 import { PLANS, assistantInclus, motsClesMax } from "@/lib/data";
 import { accesAutorise, messageBlocage } from "@/lib/server/essai";
 import { autoriserEnvoi, messageApproche } from "@/lib/server/sms/quota";
+import { disparitionConfirmee } from "@/lib/server/google/avis";
 import { googleOuvert } from "@/lib/server/google/oauth";
 import { suiviDesPositions } from "@/lib/server/tracking/suivi";
 import { etatVisibiliteIa } from "@/lib/server/tracking/suiviVisibiliteIa";
 import type {
+  AvisDisparu,
   Company,
   GoogleProfile,
   Review,
@@ -72,6 +74,8 @@ export interface DonneesTableauDeBord {
   profileId: string | null;
   profile: GoogleProfile | null;
   reviews: Review[];
+  /** Absents de Google depuis plus d'un jour. */
+  avisDisparus: AvisDisparu[];
   posts: Post[];
   qrCode: QrCode | null;
   rendezVous: RendezVousAffiche[];
@@ -202,6 +206,7 @@ export async function chargerTableauDeBord(
       profileId: null,
       profile: null,
       reviews: [],
+      avisDisparus: [],
       posts: [],
       qrCode: null,
       rendezVous: [],
@@ -224,8 +229,9 @@ export async function chargerTableauDeBord(
     };
   }
 
-  const [avis, publications, rdv, clients, suivi, reglages, faq, visibiliteIa] = await Promise.all([
+  const [avis, disparus, publications, rdv, clients, suivi, reglages, faq, visibiliteIa] = await Promise.all([
     repo.listReviewsForProfile(fiche.id),
+    repo.listerAvisDisparus(fiche.id),
     repo.listerPosts(fiche.id),
     repo.listerRendezVous(fiche.id),
     repo.listerClients(fiche.id),
@@ -266,6 +272,15 @@ export async function chargerTableauDeBord(
         refusee_google: Boolean(r.refuseeGoogleLe),
       }),
     ),
+    avisDisparus: disparus
+      .filter((r) => disparitionConfirmee(r, fiche.googleAvisLusLe))
+      .map((r) => ({
+        id: r.id,
+        reviewer_name: r.reviewerName ?? "Client Google",
+        rating: r.rating,
+        comment: r.comment ?? "",
+        disparu_le: r.disparuLe!.toISOString(),
+      })),
     posts: publications.map(
       (p): Post => ({
         id: p.id,

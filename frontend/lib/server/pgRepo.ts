@@ -273,6 +273,8 @@ function versAvis(r: any): ReviewRecord {
     avisLe: r.review_date ?? null,
     envoyeeLe: r.envoyee_le ?? null,
     refuseeGoogleLe: r.refusee_google ?? null,
+    disparuLe: r.disparu_le ?? null,
+    disparuAnnonceLe: r.disparu_annonce_le ?? null,
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -448,11 +450,24 @@ export const pgRepo: Repo = {
 
   async listReviewsForProfile(profileId, limite = 50) {
     const r = await q(
-      `SELECT * FROM reviews WHERE google_profile_id = $1
+      `SELECT * FROM reviews WHERE google_profile_id = $1 AND disparu_le IS NULL
         ORDER BY COALESCE(review_date, created_at) DESC LIMIT $2`,
       [profileId, limite],
     );
     return r.map(versAvis);
+  },
+
+  async listerAvisDisparus(profileId) {
+    const r = await q(
+      `SELECT * FROM reviews WHERE google_profile_id = $1 AND disparu_le IS NOT NULL
+        ORDER BY disparu_le DESC, review_date DESC NULLS LAST`,
+      [profileId],
+    );
+    return r.map(versAvis);
+  },
+
+  async noterDisparitionsAnnoncees(reviewIds) {
+    await q("UPDATE reviews SET disparu_annonce_le = now() WHERE id = ANY($1::uuid[])", [reviewIds]);
   },
 
   async creerAvis(input) {
@@ -489,9 +504,11 @@ export const pgRepo: Repo = {
       accord
         ? `UPDATE reviews SET ai_reply_draft = COALESCE($2::text, ai_reply_draft),
                               accord_le = now(), refus_le = NULL, refusee_google = NULL
-            WHERE id = $1 AND accord_le IS NULL AND status <> 'approved' RETURNING id`
+            WHERE id = $1 AND accord_le IS NULL AND status <> 'approved'
+              AND disparu_le IS NULL RETURNING id`
         : `UPDATE reviews SET refus_le = now()
-            WHERE id = $1 AND accord_le IS NULL AND status <> 'approved' RETURNING id`,
+            WHERE id = $1 AND accord_le IS NULL AND status <> 'approved'
+              AND disparu_le IS NULL RETURNING id`,
       accord ? [reviewId, texte ?? null] : [reviewId],
     );
     return r.length > 0;
@@ -501,7 +518,7 @@ export const pgRepo: Repo = {
     const r = await q(
       `SELECT * FROM reviews
         WHERE status <> 'approved' AND refus_le IS NULL AND envoyee_le IS NULL
-          AND (demande_le IS NOT NULL OR accord_le IS NOT NULL)
+          AND disparu_le IS NULL AND (demande_le IS NOT NULL OR accord_le IS NOT NULL)
         ORDER BY accord_le NULLS LAST, demande_le LIMIT $1`,
       [limite],
     );
@@ -602,7 +619,7 @@ export const pgRepo: Repo = {
     return r.map((x) => x.id);
   },
 
-  async enregistrerLecture(profileId, { nouveaux, changes, disparus }, vus) {
+  async enregistrerLecture(profileId, { nouveaux, changes, disparus, perimes }, vus) {
     const ligne = (a: ChampsAvis & { id?: string }) => ({
       id: a.id ?? null,
       google_review_id: a.googleReviewId,
@@ -628,7 +645,9 @@ export const pgRepo: Repo = {
                 rating = x.rating, comment = x.comment, ai_reply_draft = x.ai_reply_draft,
                 reply_text = x.reply_text, status = x.status, review_date = x.review_date,
                 demande_le = x.demande_le, accord_le = x.accord_le, refus_le = x.refus_le,
-                envoyee_le = x.envoyee_le, refusee_google = x.refusee_google
+                envoyee_le = x.envoyee_le, refusee_google = x.refusee_google,
+                -- Lu, donc de nouveau là. S'il repart, le client est prévenu encore.
+                disparu_le = NULL, disparu_annonce_le = NULL
            FROM jsonb_populate_recordset(NULL::reviews, $2::jsonb) x
           WHERE r.id = x.id AND r.google_profile_id = $1`,
         [profileId, lignes(changes)],
@@ -647,9 +666,15 @@ export const pgRepo: Repo = {
       );
     }
     if (disparus.length > 0) {
+      await q(
+        "UPDATE reviews SET disparu_le = now() WHERE google_profile_id = $1 AND id = ANY($2::uuid[])",
+        [profileId, disparus],
+      );
+    }
+    if (perimes.length > 0) {
       await q("DELETE FROM reviews WHERE google_profile_id = $1 AND id = ANY($2::uuid[])", [
         profileId,
-        disparus,
+        perimes,
       ]);
     }
     await q(
@@ -671,7 +696,7 @@ export const pgRepo: Repo = {
     const r = await q(
       `SELECT r.* FROM reviews r JOIN google_profiles gp ON gp.id = r.google_profile_id
         WHERE r.accord_le IS NOT NULL AND r.envoyee_le IS NULL AND r.status <> 'approved'
-          AND r.google_review_id LIKE 'accounts/%'
+          AND r.disparu_le IS NULL AND r.google_review_id LIKE 'accounts/%'
           AND gp.google_compte IS NOT NULL AND gp.google_coupe_le IS NULL
         ORDER BY r.accord_le LIMIT $1`,
       [limite],
@@ -734,7 +759,7 @@ export const pgRepo: Repo = {
     // automatique ne saurait pas où publier sa réponse.
     const r = await q(
       `SELECT r.* FROM reviews r JOIN google_profiles gp ON gp.id = r.google_profile_id
-        WHERE r.google_profile_id = $1 AND r.status = 'pending'
+        WHERE r.google_profile_id = $1 AND r.status = 'pending' AND r.disparu_le IS NULL
           AND r.google_review_id NOT LIKE $2 || '%'
           AND r.demande_le IS NULL AND r.accord_le IS NULL AND r.refus_le IS NULL
           AND (gp.google_connecte_le IS NULL OR r.review_date IS NULL
@@ -1043,8 +1068,9 @@ export const pgRepo: Repo = {
          (SELECT count(*) FROM users)                                   AS comptes,
          (SELECT count(*) FROM companies)                               AS entreprises,
          (SELECT count(*) FROM google_profiles)                         AS fiches,
-         (SELECT count(*) FROM reviews)                                 AS avis,
-         (SELECT count(*) FROM reviews WHERE status = 'pending')        AS avis_attente,
+         (SELECT count(*) FROM reviews WHERE disparu_le IS NULL)        AS avis,
+         (SELECT count(*) FROM reviews
+           WHERE status = 'pending' AND disparu_le IS NULL)             AS avis_attente,
          (SELECT count(*) FROM review_requests WHERE status = 'sent')   AS demandes,
          (SELECT count(*) FROM sms_optouts)                             AS desabos,
          (SELECT COALESCE(sum(envoyes), 0) FROM sms_usage
@@ -1928,6 +1954,7 @@ export const pgRepo: Repo = {
          (SELECT count(*) FROM reviews r
            WHERE r.google_profile_id = gp.id AND r.status = 'pending'
              AND r.ai_reply_draft IS NOT NULL AND r.accord_le IS NULL AND r.refus_le IS NULL
+             AND r.disparu_le IS NULL
          ) AS pending_reviews,
          a.brand_name
        FROM google_profiles gp

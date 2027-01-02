@@ -1,4 +1,6 @@
 // PAS de `import "server-only"` : importé par workers/, hors du bundler Next.
+import { annoncerDisparitions } from "@/lib/server/avis/disparition";
+import type { EmailSender } from "@/lib/server/email/sender";
 import { accesAutorise } from "@/lib/server/essai";
 import type { Repo, ReviewRecord } from "@/lib/server/repo";
 import { ouvrirAcces } from "./acces";
@@ -15,22 +17,29 @@ const CONSERVATION_MS = 29 * 24 * HEURE_MS;
 export async function lireUneFiche(
   repo: Repo,
   profileId: string,
-  deps: DepsGoogle = {},
+  deps: DepsGoogle & { sender?: EmailSender } = {},
 ): Promise<boolean> {
   const acces = await ouvrirAcces(repo, profileId, deps);
   if (!acces) return false;
   const { avis, complet } = await lireAvis(acces, deps);
-  const connus = await repo.listReviewsForProfile(profileId, 100_000);
+  const disparus = await repo.listerAvisDisparus(profileId);
+  const connus = [...(await repo.listReviewsForProfile(profileId, 100_000)), ...disparus];
   await repo.enregistrerLecture(
     profileId,
-    fusionner(connus, avis, complet),
+    fusionner(connus, avis, complet, `${acces.compte}/${acces.locationId}`),
     avis.map((a) => a.nom),
   );
+  if (complet && disparus.length > 0) {
+    // Un e-mail non parti ne fait pas échouer la lecture : il repart dans une heure.
+    await annoncerDisparitions(repo, profileId, deps).catch((e: unknown) =>
+      console.error(`[avis] disparition non annoncée pour la fiche ${profileId} :`, e),
+    );
+  }
   return true;
 }
 
 /** Une fois par heure et par client, tant qu'il est à jour de son abonnement. */
-export async function lireAvisDus(repo: Repo, deps: DepsGoogle = {}) {
+export async function lireAvisDus(repo: Repo, deps: DepsGoogle & { sender?: EmailSender } = {}) {
   const bilan = { lues: 0, echecs: 0 };
   if (!googleConfigure()) return bilan;
   const maintenant = Date.now();
@@ -61,7 +70,9 @@ export async function publierReponse(
 ): Promise<boolean> {
   // Relu en base : c'est le OK enregistré qui autorise, pas celui qu'on nous passe.
   const a = await repo.getReviewById(avis.id);
-  if (!a?.accordLe || !a.aiReplyDraft || !deGoogle(a) || a.status === "approved") return false;
+  if (!a?.accordLe || !a.aiReplyDraft || !deGoogle(a) || a.disparuLe || a.status === "approved") {
+    return false;
+  }
   const acces = await ouvrirAcces(repo, a.googleProfileId, deps);
   if (!acces) return false;
   const etat = await repondreAvis(acces.jeton, a.googleReviewId, a.aiReplyDraft, deps);

@@ -34,6 +34,7 @@ export async function processReviewReplyJob(
   // Revérifié à l'exécution, pas seulement à la mise en file : entre-temps le
   // client a pu répondre lui-même sur Google, refuser, ou couper le réglage.
   if (review.status !== "pending" || review.demandeLe || review.accordLe || review.refusLe) return;
+  if (review.disparuLe) return;
   const profile = await repo.getProfileById(review.googleProfileId);
   if (!profile) throw new Error(`Fiche introuvable pour l'avis ${data.reviewId}`);
   if (!profile.aiAutoReply) return;

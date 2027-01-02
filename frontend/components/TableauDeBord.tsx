@@ -337,6 +337,7 @@ export default function TableauDeBord({ donnees }: { donnees: DonneesTableauDeBo
           <ViewGate skeleton={<ListSkeleton label="Avis" />} what="vos avis">
             <ReviewsView
               reviews={reviews}
+              disparus={donnees.avisDisparus}
               profileId={donnees.profileId ?? ""}
               onOpenReview={setOpenReviewId}
               onChange={() => router.refresh()}

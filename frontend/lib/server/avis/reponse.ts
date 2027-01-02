@@ -122,6 +122,7 @@ export async function enregistrerDecision(
   decision: { accord: boolean; texte?: unknown },
   deps: { sender?: EmailSender; publier?: typeof publierReponse } = {},
 ): Promise<{ ok: true; envoyee: boolean } | { ok: false; raison: string }> {
+  if (avis.disparuLe) return { ok: false, raison: "Cet avis n'est plus sur Google." };
   let texte: string | undefined;
   if (decision.accord) {
     texte = (typeof decision.texte === "string" ? decision.texte : (avis.aiReplyDraft ?? "")).trim();

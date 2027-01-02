@@ -2,7 +2,7 @@
  * Compte Google connecté : lire les avis, publier après le OK, et s'arrêter quand
  * Google ou le client nous retire l'accès.
  */
-import { test, describe, before, beforeEach } from "node:test";
+import { test, describe, before, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
@@ -147,14 +147,10 @@ describe("Lire", () => {
     assert.equal((await lus()).length, 1);
   });
 
-  test("avis retiré par son auteur : effacé ; lecture incomplète : rien n'est effacé", async () => {
-    const g = google({ avis: [brut("a"), brut("b")] });
-    await lecture.lireUneFiche(repo, "g-001", g);
-    const connus = await lus();
-    assert.equal(avis.fusionner(connus, [], false).disparus.length, 0);
-    g.avis = [brut("b")];
-    await lecture.lireUneFiche(repo, "g-001", g);
-    assert.deepEqual((await lus()).map((r) => r.googleReviewId), [nom("b")]);
+  test("lecture incomplète : aucun avis n'est déclaré disparu", async () => {
+    await lecture.lireUneFiche(repo, "g-001", google({ avis: [brut("a"), brut("b")] }));
+    const f = avis.fusionner(await lus(), [], false, LIEU);
+    assert.deepEqual([f.disparus, f.perimes], [[], []]);
   });
 
   test("un avis plus relu depuis trente jours est effacé", async () => {
@@ -168,6 +164,153 @@ describe("Lire", () => {
     const g = google({ panne: 500 });
     assert.deepEqual(await lecture.lireAvisDus(repo, g), { lues: 0, echecs: 1 });
     assert.deepEqual(await lecture.lireAvisDus(repo, g), { lues: 0, echecs: 0 });
+  });
+});
+
+describe("Un avis disparaît de Google", () => {
+  const HEURE = 3_600_000;
+  let mails, sender;
+  beforeEach(() => {
+    mock.timers.enable({ apis: ["Date"], now: Date.UTC(2027, 0, 2, 12) });
+    mails = [];
+    sender = { async send(m) { mails.push(m); } };
+  });
+  afterEach(() => mock.timers.reset());
+  const lire = (g) => lecture.lireUneFiche(repo, "g-001", { ...g, fetchImpl: g.fetchImpl, sender });
+  const disparus = () => repo.listerAvisDisparus("g-001");
+
+  test("gardé, hors de la liste, et annoncé une seule fois après un jour d'absence", async () => {
+    const g = google({ avis: [brut("a", { comment: "Parfait <3" }), brut("b")] });
+    await lire(g);
+    g.avis.shift();
+    await lire(g);
+    assert.deepEqual((await lus()).map((r) => r.googleReviewId), [nom("b")]);
+    assert.deepEqual((await disparus()).map((r) => r.comment), ["Parfait <3"]);
+
+    mock.timers.tick(23 * HEURE);
+    await lire(g);
+    assert.equal(mails.length, 0, "pas avant un jour entier");
+    mock.timers.tick(HEURE);
+    await lire(g);
+    mock.timers.tick(HEURE);
+    await lire(g);
+    assert.equal(mails.length, 1);
+    assert.equal(mails[0].to, (await repo.findUserById((await repo.getCompanyForProfile("g-001")).userId)).email);
+    assert.match(mails[0].subject, /^Un avis 5 étoiles a disparu/);
+    assert.match(mails[0].text, /★★★★★ Marie, le 2 janvier 2027 : « Parfait <3 »/);
+    assert.match(mails[0].html, /Parfait &lt;3/);
+  });
+
+  test("Google le remet avant un jour : rien n'est dit, et la réponse préparée est gardée", async () => {
+    const g = google({ avis: [brut("a")] });
+    await lire(g);
+    const [a] = await lus();
+    await repo.saveReviewDraft(a.id, "Merci Marie");
+    const remis = g.avis;
+    g.avis = [];
+    await lire(g);
+    g.avis = remis;
+    mock.timers.tick(30 * HEURE);
+    await lire(g);
+    assert.deepEqual([mails.length, (await disparus()).length], [0, 0]);
+    assert.equal((await repo.getReviewById(a.id)).aiReplyDraft, "Merci Marie");
+  });
+
+  test("remis puis retiré à nouveau : il est annoncé à nouveau", async () => {
+    const g = google({ avis: [brut("a")] });
+    const remis = g.avis;
+    for (let n = 1; n <= 2; n++) {
+      g.avis = remis;
+      await lire(g);
+      g.avis = [];
+      await lire(g);
+      mock.timers.tick(24 * HEURE);
+      await lire(g);
+      assert.equal(mails.length, n);
+    }
+  });
+
+  test("plusieurs à la fois : un seul e-mail", async () => {
+    const g = google({ avis: Array.from({ length: 12 }, (_, i) => brut(`a${i}`)) });
+    await lire(g);
+    g.avis = [];
+    await lire(g);
+    mock.timers.tick(24 * HEURE);
+    await lire(g);
+    assert.equal(mails.length, 1);
+    assert.match(mails[0].subject, /^12 avis ont disparu/);
+    assert.match(mails[0].text, /Et 2 de plus/);
+  });
+
+  test("un mauvais avis disparu : rien à faire, et pas de conseil hors sujet", async () => {
+    const g = google({ avis: [brut("a", { starRating: "ONE" })] });
+    await lire(g);
+    g.avis = [];
+    await lire(g);
+    mock.timers.tick(24 * HEURE);
+    await lire(g);
+    assert.match(mails[0].subject, /^Un avis 1 étoile a disparu/);
+    assert.match(mails[0].text, /rien à faire/);
+    assert.doesNotMatch(mails[0].text, /assistance/);
+  });
+
+  test("e-mail en panne : la lecture compte quand même, et il repart à la suivante", async () => {
+    const g = google({ avis: [brut("a")] });
+    await lire(g);
+    g.avis = [];
+    await lire(g);
+    mock.timers.tick(24 * HEURE);
+    const bon = sender.send;
+    sender.send = async () => { throw new Error("panne"); };
+    assert.equal(await lire(g), true);
+    sender.send = bon;
+    await lire(g);
+    assert.equal(mails.length, 1);
+  });
+
+  test("la réponse acceptée ne part plus, et le client ne peut plus répondre", async () => {
+    const g = google({ avis: [brut("a"), brut("b")] });
+    await lire(g);
+    const [a, b] = await lus();
+    for (const x of [a, b]) await repo.saveReviewDraft(x.id, "Merci");
+    await repo.deciderReponse(a.id, { accord: true });
+    await repo.noterDemandeAccord(b.id);
+    g.avis = [];
+    await lire(g);
+    assert.equal(await lecture.publierEnAttente(repo, g), 0);
+    assert.equal(await lecture.publierReponse(repo, a, g), false);
+    assert.equal(await repo.deciderReponse(b.id, { accord: true }), false);
+    const r = await reponse.enregistrerDecision(repo, await repo.getReviewById(b.id), { accord: true });
+    assert.match(r.raison, /plus sur Google/);
+    assert.deepEqual(g.envois, []);
+    const siens = [a.id, b.id];
+    assert.ok(!(await repo.listerAvisSuivis()).some((x) => siens.includes(x.id)));
+    assert.ok(!(await repo.listPendingReviews("g-001")).some((x) => siens.includes(x.id)));
+  });
+
+  test("effacé au bout de trente jours, même si la fiche est toujours lue", async () => {
+    const g = google({ avis: [brut("a"), brut("b")] });
+    await lire(g);
+    g.avis.shift();
+    await lire(g);
+    for (let j = 0; j < 30; j++) {
+      mock.timers.tick(JOUR);
+      await lecture.lireAvisDus(repo, { ...g, sender });
+    }
+    assert.equal((await disparus()).length, 0);
+    assert.deepEqual((await lus()).map((r) => r.googleReviewId), [nom("b")]);
+  });
+
+  test("relié par un autre compte Google : aucun avis n'est annoncé disparu", async () => {
+    const g = google({ avis: [brut("a")] });
+    await lire(g);
+    await repo.relierFicheGoogle({
+      profileId: "g-001", compte: "accounts/7", locationId: "locations/2",
+      refreshTokenEnc: await crypto.encryptToken(`r-${Math.random()}`),
+    });
+    g.avis = [{ ...brut("a"), name: "accounts/7/locations/2/reviews/a" }];
+    await lire(g);
+    assert.deepEqual([(await disparus()).length, (await lus()).length], [0, 1]);
   });
 });
 

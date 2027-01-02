@@ -454,6 +454,10 @@ export interface ReviewRecord {
   envoyeeLe?: Date | null;
   /** Google n'a pas accepté la réponse : à changer. */
   refuseeGoogleLe?: Date | null;
+  /** Plus sur Google depuis cette lecture. Gardé un mois au plus. */
+  disparuLe?: Date | null;
+  /** Le client en a été prévenu par e-mail. */
+  disparuAnnonceLe?: Date | null;
 }
 
 /** Notre accès à la fiche du client. Le jeton est chiffré, comme en base. */
@@ -557,13 +561,17 @@ export interface Repo {
   // HTTP, qu'aucune d'elles ne devrait jamais appeler celles-ci directement.
   listProfilesWithAutoReplyEnabled(): Promise<GoogleProfileRecord[]>;
   /**
-   * TOUS les avis d'une fiche, le plus récent d'abord.
+   * TOUS les avis d'une fiche, le plus récent d'abord. Sans ceux qui ont
+   * disparu de Google : voir `listerAvisDisparus`.
    *
    * Distinct de `listPendingReviews`, réservé au worker : le tableau de bord
    * doit montrer les avis déjà traités autant que ceux en attente, sans quoi
    * l'artisan croit n'avoir jamais reçu d'avis.
    */
   listReviewsForProfile(profileId: string, limite?: number): Promise<ReviewRecord[]>;
+  /** Plus sur Google, gardés un mois au plus. Le dernier disparu d'abord. */
+  listerAvisDisparus(profileId: string): Promise<ReviewRecord[]>;
+  noterDisparitionsAnnoncees(reviewIds: string[]): Promise<void>;
   /**
    * Avis auxquels préparer une réponse : jamais demandés au client, et récents.
    * À la connexion, une fiche peut porter cent avis anciens sans réponse : cent
@@ -1493,8 +1501,18 @@ export const memoryRepo: Repo = {
   async listReviewsForProfile(profileId, limite = 50) {
     await seed();
     return [...reviews.values()]
-      .filter((r) => r.googleProfileId === profileId)
+      .filter((r) => r.googleProfileId === profileId && !r.disparuLe)
       .slice(0, limite);
+  },
+
+  async listerAvisDisparus(profileId) {
+    return [...reviews.values()]
+      .filter((r) => r.googleProfileId === profileId && r.disparuLe)
+      .sort((a, b) => b.disparuLe!.getTime() - a.disparuLe!.getTime());
+  },
+
+  async noterDisparitionsAnnoncees(reviewIds) {
+    for (const id of reviewIds) Object.assign(reviews.get(id) ?? {}, { disparuAnnonceLe: new Date() });
   },
 
   async creerAvis(input) {
@@ -1530,7 +1548,7 @@ export const memoryRepo: Repo = {
 
   async deciderReponse(reviewId, { accord, texte }) {
     const r = reviews.get(reviewId);
-    if (!r || r.status === "approved" || r.accordLe) return false;
+    if (!r || r.status === "approved" || r.accordLe || r.disparuLe) return false;
     if (accord) {
       r.aiReplyDraft = texte ?? r.aiReplyDraft;
       r.accordLe = new Date();
@@ -1545,7 +1563,9 @@ export const memoryRepo: Repo = {
   async listerAvisSuivis(limite = 200) {
     return [...reviews.values()]
       .filter(
-        (r) => r.status !== "approved" && !r.refusLe && !r.envoyeeLe && (r.demandeLe || r.accordLe),
+        (r) =>
+          r.status !== "approved" && !r.refusLe && !r.envoyeeLe && !r.disparuLe &&
+          (r.demandeLe || r.accordLe),
       )
       .slice(0, limite);
   },
@@ -1611,14 +1631,15 @@ export const memoryRepo: Repo = {
     return dues.map(([id]) => id);
   },
 
-  async enregistrerLecture(profileId, { nouveaux, changes, disparus }, vus) {
+  async enregistrerLecture(profileId, { nouveaux, changes, disparus, perimes }, vus) {
     for (const n of nouveaux) {
       const id = crypto.randomUUID();
       reviews.set(id, { ...n, id, googleProfileId: profileId });
     }
     for (const c of changes) Object.assign(reviews.get(c.id) ?? {}, c);
-    for (const id of disparus) reviews.delete(id);
     const le = new Date();
+    for (const id of disparus) Object.assign(reviews.get(id) ?? {}, { disparuLe: le });
+    for (const id of perimes) reviews.delete(id);
     for (const r of reviews.values()) if (vus.includes(r.googleReviewId)) avisLusLe.set(r.id, le);
     const p = profiles.get(profileId);
     if (p) p.googleAvisLusLe = le;
@@ -1637,7 +1658,7 @@ export const memoryRepo: Repo = {
     return [...reviews.values()]
       .filter(
         (r) =>
-          r.accordLe && !r.envoyeeLe && r.status !== "approved" && deGoogle(r) &&
+          r.accordLe && !r.envoyeeLe && !r.disparuLe && r.status !== "approved" && deGoogle(r) &&
           connexions.has(r.googleProfileId) && !profiles.get(r.googleProfileId)?.googleCoupeLe,
       )
       .slice(0, limite);
@@ -1697,7 +1718,7 @@ export const memoryRepo: Repo = {
     const depuis = profiles.get(profileId)?.googleConnecteLe;
     return [...reviews.values()].filter(
       (r) =>
-        r.googleProfileId === profileId && r.status === "pending" &&
+        r.googleProfileId === profileId && r.status === "pending" && !r.disparuLe &&
         !r.googleReviewId.startsWith(PREFIXE_AVIS_SAISI) &&
         !r.demandeLe && !r.accordLe && !r.refusLe &&
         !(depuis && r.avisLe && r.avisLe.getTime() < depuis.getTime() - AVIS_RECENTS_MS),
@@ -1992,8 +2013,8 @@ export const memoryRepo: Repo = {
       parMois: serie(12, "mois"),
       abonnements,
       paliers,
-      avis: reviews.size,
-      avisEnAttente: [...reviews.values()].filter((r) => r.status === "pending").length,
+      avis: [...reviews.values()].filter((r) => !r.disparuLe).length,
+      avisEnAttente: [...reviews.values()].filter((r) => r.status === "pending" && !r.disparuLe).length,
       demandesAvis: demandesAvis.length,
       desabonnements: desabonnes.size,
       smsCeMois: [...usageSms.values()].reduce((n, v) => n + v, 0),
@@ -2577,7 +2598,7 @@ export const memoryRepo: Repo = {
       const pending = [...reviews.values()].filter(
         (r) =>
           r.googleProfileId === p.id && r.status === "pending" &&
-          r.aiReplyDraft && !r.accordLe && !r.refusLe,
+          r.aiReplyDraft && !r.accordLe && !r.refusLe && !r.disparuLe,
       ).length;
 
       // Si le propriétaire est une agence en marque blanche, c'est SA marque
